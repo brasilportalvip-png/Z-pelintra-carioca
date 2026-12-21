@@ -7,7 +7,7 @@
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
 
-const SITE = process.env.SITE_URL || 'https://maria-padilha-rainha-das-7-encruzil.vercel.app';
+const SITE = process.env.SITE_URL || 'https://z-pelintra-carioca.vercel.app';
 const resultados = [];
 const passo = (aparelho, ok, texto) => { resultados.push(`${ok ? '✅ OK ' : '❌ ERRO'} [${aparelho}] ${texto}`); console.log(resultados[resultados.length - 1]); };
 

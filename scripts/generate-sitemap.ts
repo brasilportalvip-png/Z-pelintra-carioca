@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 
-const BASE_URL = 'https://maria-padilha-rainha-das-7-encruzil.vercel.app';
+const BASE_URL = 'https://z-pelintra-carioca.vercel.app';
 
 interface SitemapEntry {
   loc: string;
@@ -13,6 +13,7 @@ interface SitemapEntry {
 // Strictly audited public routes with authentic content lastmod
 const PUBLIC_ROUTES: SitemapEntry[] = [
   { loc: '/', changefreq: 'daily', priority: 1.0 },
+  { loc: '/cerebro', changefreq: 'weekly', priority: 0.7 },
   { loc: '/privacidade', lastmod: '2026-06-01', changefreq: 'monthly', priority: 0.5 },
   { loc: '/termos', lastmod: '2026-06-01', changefreq: 'monthly', priority: 0.5 },
 ];

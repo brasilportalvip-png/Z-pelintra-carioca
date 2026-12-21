@@ -2,6 +2,7 @@ User-agent: *
 Allow: /
 Allow: /privacidade
 Allow: /termos
+Allow: /cerebro
 Allow: /excluir-conta
 Allow: /politica-de-privacidade
 Disallow: /admin
@@ -13,4 +14,4 @@ Disallow: /diary
 Disallow: /dashboard
 Disallow: /account
 
-Sitemap: https://maria-padilha-rainha-das-7-encruzil.vercel.app/sitemap.xml
+Sitemap: https://z-pelintra-carioca.vercel.app/sitemap.xml

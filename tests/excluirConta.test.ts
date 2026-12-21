@@ -6,7 +6,7 @@ describe('página pública de exclusão de conta (/excluir-conta)', () => {
   const html = fs.readFileSync('public/excluir-conta.html', 'utf8');
 
   it('mostra o nome do app, os passos, o pedido por e-mail e o que é apagado/guardado', () => {
-    expect(html).toContain('Reino de Maria Padilha Rainha das 7 Encruzilhadas');
+    expect(html).toContain('Zé Pelintra Carioca');
     expect(html).toContain('Excluir sua conta');
     expect(html).toContain('QUERO_EXCLUIR_MINHA_CONTA');
     expect(html).toMatch(/mailto:brasilportalvip@gmail\.com\?subject=/);

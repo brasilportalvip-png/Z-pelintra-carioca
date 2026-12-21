@@ -1,18 +1,23 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://maria-padilha-rainha-das-7-encruzil.vercel.app/</loc>
+    <loc>https://z-pelintra-carioca.vercel.app/</loc>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://maria-padilha-rainha-das-7-encruzil.vercel.app/privacidade</loc>
+    <loc>https://z-pelintra-carioca.vercel.app/cerebro</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://z-pelintra-carioca.vercel.app/privacidade</loc>
     <lastmod>2026-06-01</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://maria-padilha-rainha-das-7-encruzil.vercel.app/termos</loc>
+    <loc>https://z-pelintra-carioca.vercel.app/termos</loc>
     <lastmod>2026-06-01</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>

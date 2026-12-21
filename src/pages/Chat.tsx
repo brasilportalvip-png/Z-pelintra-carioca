@@ -1,0 +1,430 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useApp } from '../contexts/AppContext';
+import { UserPanel } from '../components/UserPanel';
+import { useZePresence } from '../components/ZeInteractivePresence.js';
+import { motion, AnimatePresence } from 'motion/react';
+import {
+  Send,
+  AlertTriangle,
+  Coins,
+  HelpCircle,
+  LogOut,
+  LogIn,
+  User,
+  ArrowLeft,
+  Gift,
+} from 'lucide-react';
+import {
+  ORACLE_QUESTION_COST,
+  INSUFFICIENT_CREDITS_MESSAGE,
+} from '../config/pricing';
+import { ZE_IMAGES, type ZeEmotionKey } from '../data/zePelintra.js';
+
+function generateClientUUID(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `idemp_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
+}
+
+interface ChatMessage {
+  id: string;
+  role: 'user' | 'model';
+  text: string;
+}
+
+const EMOTION_LABELS: Record<ZeEmotionKey, string> = {
+  sorrindo: 'Na boa, pronto pro papo',
+  pensativo: 'Lendo a tua verdade...',
+  prospero: 'Cartas na mesa',
+  brinde: 'Salve! Brinde na mesa',
+};
+
+export const Chat: React.FC = () => {
+  const { user, logout, apiFetch, setUserCredits, addHistoryItem } = useApp();
+  const { openAgradoModal, summonEmotionPopup } = useZePresence();
+  const navigate = useNavigate();
+
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [inputText, setInputText] = useState('');
+  const [isTyping, setIsTyping] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [showUserPanel, setShowUserPanel] = useState(false);
+  const [zeEmotion, setZeEmotion] = useState<ZeEmotionKey>('sorrindo');
+  const [revealedCard, setRevealedCard] = useState<string | null>(null);
+
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const currentChatIdempotencyKeyRef = useRef<string>(generateClientUUID());
+  const replyCountRef = useRef(0);
+
+  const CREDIT_COST = ORACLE_QUESTION_COST; // 5 créditos
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, isTyping]);
+
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!inputText.trim()) return;
+    if (isTyping) return;
+
+    if (!user) {
+      setErrorMsg('Faça login para conversar com Zé Pelintra Carioca.');
+      return;
+    }
+
+    if (user.credits < CREDIT_COST) {
+      setErrorMsg(INSUFFICIENT_CREDITS_MESSAGE);
+      setZeEmotion('brinde');
+      return;
+    }
+
+    const userText = inputText.trim();
+    setInputText('');
+    setErrorMsg('');
+    setRevealedCard(null);
+
+    const userMsg: ChatMessage = {
+      id: 'usr_' + Date.now(),
+      role: 'user',
+      text: userText,
+    };
+
+    const nextMessages = [...messages, userMsg];
+    setMessages(nextMessages);
+    setIsTyping(true);
+    setZeEmotion('pensativo');
+
+    try {
+      const chatHistory = nextMessages.map((m) => ({
+        role: m.role,
+        text: m.text,
+      }));
+
+      const res = await apiFetch('/api/chat', {
+        method: 'POST',
+        body: JSON.stringify({
+          message: userText,
+          history: chatHistory,
+          pomboGiraName: 'Zé Pelintra Carioca das Almas',
+          idempotencyKey: currentChatIdempotencyKeyRef.current,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        if (data.code !== 'OPERATION_IN_PROGRESS') {
+          currentChatIdempotencyKeyRef.current = generateClientUUID();
+        }
+        throw new Error(data.error || 'Erro na conexão com a mesa de Seu Zé.');
+      }
+
+      currentChatIdempotencyKeyRef.current = generateClientUUID();
+
+      if (typeof data.newCreditsBalance === 'number') {
+        setUserCredits(data.newCreditsBalance);
+      }
+
+      setMessages([
+        ...nextMessages,
+        {
+          id: 'mdl_' + Date.now(),
+          role: 'model',
+          text: data.reply,
+        },
+      ]);
+
+      if (data.cardRevealed) {
+        setRevealedCard(data.cardRevealed);
+        setZeEmotion('prospero');
+      } else {
+        setZeEmotion('brinde');
+      }
+
+      replyCountRef.current += 1;
+      // Trigger a lively floating emotion popup every 2 replies to remind of agrados
+      if (replyCountRef.current % 2 === 0) {
+        window.setTimeout(() => {
+          summonEmotionPopup(replyCountRef.current % 6);
+        }, 3000);
+      }
+
+      addHistoryItem({
+        id: `h_${Date.now()}`,
+        userId: user.uid,
+        type: 'chat',
+        title: 'Consulta com Zé Pelintra Carioca',
+        date: new Date().toISOString(),
+        content: data.reply,
+        creditsUsed: data.creditsCost !== undefined ? data.creditsCost : CREDIT_COST,
+      });
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Não foi possível concluir esta consulta agora. Tente novamente.');
+      setInputText(userText);
+      setZeEmotion('sorrindo');
+    } finally {
+      setIsTyping(false);
+    }
+  };
+
+  const goToCredits = () => navigate('/credits');
+  const goToSupport = () => {
+    window.location.href = 'mailto:brasilportalvip@gmail.com?subject=Suporte%20Ze%20Pelintra%20Carioca';
+  };
+  const handleLogout = () => {
+    setMessages([]);
+    logout();
+    navigate('/');
+  };
+
+  if (!user) {
+    return (
+      <div className="relative h-[100dvh] w-full overflow-hidden bg-[#070506] text-white">
+        <img
+          src={ZE_IMAGES.bg}
+          alt=""
+          referrerPolicy="no-referrer"
+          className="fixed inset-0 z-0 h-full w-full object-cover"
+        />
+        <div className="fixed inset-0 z-10 bg-black/65" />
+
+        <div className="relative z-20 flex h-[100dvh] items-end justify-center px-4 pb-10">
+          <div className="w-full max-w-md rounded-3xl border border-[#D4AF37]/50 bg-[#0d0507]/90 p-6 text-center backdrop-blur-xl ze-card-glow">
+            <h1 className="mb-2 font-serif text-2xl font-bold text-[#F5D67A]">
+              Zé Pelintra Carioca
+            </h1>
+            <p className="mb-5 text-sm leading-relaxed text-gray-200">
+              Faça login para sentar na mesa e abrir sua consulta com Seu Zé.
+            </p>
+            <button
+              type="button"
+              onClick={() => navigate('/login')}
+              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-red-800 to-red-700 px-5 py-3 text-sm font-bold text-white cursor-pointer"
+            >
+              <LogIn className="h-5 w-5" />
+              Entrar / Fazer Login
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="relative min-h-[100dvh] w-full overflow-x-hidden bg-[#070506] text-white">
+      <img
+        src={ZE_IMAGES.bg}
+        alt=""
+        referrerPolicy="no-referrer"
+        className="fixed inset-0 z-0 h-full w-full object-cover"
+      />
+      <div className="fixed inset-0 z-10 bg-gradient-to-b from-[#070506]/80 via-[#0d0507]/65 to-[#070506]/92" />
+
+      <div className="relative z-20 flex h-[100dvh] flex-col overflow-hidden">
+        {/* Top Compact Bar */}
+        <div className="flex shrink-0 items-center justify-between gap-2 px-3 py-2.5 pt-safe">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => navigate('/dashboard')}
+              className="flex min-h-[40px] items-center gap-1 rounded-xl border border-white/15 bg-black/75 px-3 py-1.5 text-xs font-semibold text-gray-200 backdrop-blur-md hover:text-white cursor-pointer"
+              title="Voltar para o painel"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>Painel</span>
+            </button>
+
+            <div className="flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#D4AF37]/50 bg-black/75 px-3 py-1.5 text-xs font-bold text-[#F5D67A] backdrop-blur-md tabular-nums">
+              <Coins className="h-4 w-4" />
+              <span>{user.credits}</span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => openAgradoModal()}
+              className="flex min-h-[40px] items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-600 to-red-700 px-3 py-1.5 text-xs font-bold text-white shadow-[0_0_16px_rgba(220,38,38,0.45)] cursor-pointer"
+            >
+              <Gift className="h-4 w-4 text-[#F5D67A]" />
+              <span className="hidden sm:inline">Agrado LivePix</span>
+              <span className="sm:hidden">Agrado</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="flex min-h-[40px] items-center justify-center rounded-xl border border-red-800/60 bg-black/75 px-3 py-1.5 text-xs font-semibold text-red-200 backdrop-blur-md hover:text-white cursor-pointer"
+              aria-label="Sair"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Live Animated 3D Emotion Avatar of Zé Pelintra */}
+        <div className="mx-auto flex shrink-0 flex-col items-center px-4 pb-2 pt-1 ze-perspective">
+          <div className="relative flex items-center justify-center">
+            <div className="absolute -inset-2 rounded-full bg-red-700/35 blur-2xl animate-lamp" />
+            <div className="animate-float-3d relative h-28 w-28 overflow-hidden rounded-full border-2 border-[#D4AF37] bg-black shadow-[0_0_32px_rgba(220,38,38,0.6),0_0_18px_rgba(212,175,55,0.45)] sm:h-36 sm:w-36 md:h-40 md:w-40">
+              <AnimatePresence mode="wait">
+                <motion.img
+                  key={zeEmotion}
+                  src={ZE_IMAGES[zeEmotion]}
+                  alt="Zé Pelintra Carioca"
+                  referrerPolicy="no-referrer"
+                  initial={{ opacity: 0, scale: 1.08 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.96 }}
+                  transition={{ duration: 0.4 }}
+                  className="h-full w-full object-cover object-top"
+                />
+              </AnimatePresence>
+            </div>
+          </div>
+
+          <div className="mt-2 text-center">
+            <p className="font-serif text-base font-bold text-[#F5D67A] sm:text-lg">
+              Zé Pelintra Carioca
+            </p>
+            <p className="text-[11px] text-gray-300">
+              {EMOTION_LABELS[zeEmotion]}
+              {revealedCard ? ` · ${revealedCard}` : ''}
+            </p>
+          </div>
+        </div>
+
+        {/* Chat Stream */}
+        <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col rounded-t-3xl border border-red-900/55 bg-[#0b0406]/82 p-3 shadow-[0_20px_50px_rgba(0,0,0,0.92)] backdrop-blur-xl sm:p-4">
+          <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain pr-1 scrollbar-thin">
+            {messages.length === 0 && (
+              <div className="mx-auto my-4 max-w-md rounded-2xl border border-[#D4AF37]/30 bg-black/55 p-4 text-center">
+                <p className="font-serif text-sm italic text-[#F5D67A]">
+                  “Senta aí, puxa a cadeira e fala reto. Eu entendo de amor, dinheiro, gente falsa e caminho torto. O que tá pegando?”
+                </p>
+              </div>
+            )}
+
+            {messages.map((m) => (
+              <motion.div
+                key={m.id}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.25 }}
+                className={`flex w-full ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
+              >
+                <div
+                  className={`max-w-[92%] rounded-2xl p-3.5 text-sm leading-relaxed shadow-xl backdrop-blur-md sm:max-w-[85%] sm:p-4 ${
+                    m.role === 'user'
+                      ? 'rounded-tr-sm bg-gradient-to-br from-red-800 to-red-900 text-white'
+                      : 'rounded-tl-sm border border-[#D4AF37]/35 bg-black/85 text-gray-100'
+                  }`}
+                  style={{ whiteSpace: 'pre-line' }}
+                >
+                  {m.text}
+                </div>
+              </motion.div>
+            ))}
+
+            {isTyping && (
+              <div className="flex justify-start">
+                <div className="rounded-2xl border border-[#D4AF37]/35 bg-black/75 px-4 py-3 text-sm text-[#F5D67A] backdrop-blur-md">
+                  Seu Zé tá dando uma tragada no charuto e abrindo teu jogo...
+                </div>
+              </div>
+            )}
+
+            {errorMsg && (
+              <div className="mx-auto flex max-w-md items-center justify-center gap-2 rounded-xl border border-red-500/50 bg-red-950/80 p-3 text-center text-xs text-red-100">
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            <div ref={messagesEndRef} />
+          </div>
+        </div>
+
+        {/* Input & Action Bar */}
+        <div className="shrink-0 border-t border-red-900/50 bg-[#090406]/95 p-3 pb-safe backdrop-blur-xl">
+          <form onSubmit={handleSendMessage} className="mx-auto flex max-w-3xl flex-col gap-2.5">
+            <div className="flex items-center gap-2">
+              <input
+                id="chat_input"
+                type="text"
+                placeholder={
+                  user.credits >= CREDIT_COST
+                    ? 'Fala reto pro Seu Zé...'
+                    : 'Sem créditos. Faça uma recarga para consultar.'
+                }
+                value={inputText}
+                onChange={(e) => setInputText(e.target.value)}
+                disabled={isTyping || user.credits < CREDIT_COST}
+                className="min-h-[48px] flex-1 rounded-xl border border-[#D4AF37]/55 bg-black/90 px-4 py-3 text-sm text-white placeholder-gray-400 outline-none focus:border-[#F5D67A] focus:ring-1 focus:ring-[#D4AF37] disabled:opacity-60"
+              />
+
+              <button
+                id="btn_send_chat"
+                type="submit"
+                disabled={isTyping || !inputText.trim() || user.credits < CREDIT_COST}
+                className="flex min-h-[48px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-red-800 to-red-600 px-5 py-3 text-sm font-bold text-white shadow-[0_0_20px_rgba(220,38,38,0.45)] transition-all hover:brightness-110 disabled:opacity-40 cursor-pointer"
+              >
+                <Send className="h-4 w-4" />
+                <span className="hidden sm:inline">Enviar</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={goToCredits}
+                className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-[#D4AF37]/40 bg-black/75 px-2 py-2 text-xs font-semibold text-[#F5D67A] hover:bg-red-950/50 cursor-pointer"
+              >
+                <Coins className="h-3.5 w-3.5" />
+                <span>Comprar</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={goToSupport}
+                className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-black/75 px-2 py-2 text-xs font-semibold text-gray-200 hover:bg-white/10 cursor-pointer"
+              >
+                <HelpCircle className="h-3.5 w-3.5" />
+                <span>Suporte</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setShowUserPanel(true)}
+                className="flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border border-[#D4AF37]/40 bg-black/75 px-2 py-2 text-xs font-semibold text-[#F5D67A] hover:bg-red-950/50 cursor-pointer"
+              >
+                <User className="h-3.5 w-3.5" />
+                <span>Perfil</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      {showUserPanel && (
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/92 px-3 py-4 backdrop-blur-md">
+          <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-3xl border border-[#D4AF37]/50 bg-[#0b0406] p-3 ze-card-glow">
+            <button
+              type="button"
+              onClick={() => setShowUserPanel(false)}
+              className="sticky top-0 z-[100000] ml-auto mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-red-800 text-white font-bold shadow-lg cursor-pointer"
+              aria-label="Fechar perfil"
+            >
+              X
+            </button>
+
+            <UserPanel />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

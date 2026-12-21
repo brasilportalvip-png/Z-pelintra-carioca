@@ -1,0 +1,220 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (
+          request.auth.token.email_verified == true &&
+          request.auth.token.email == 'brasilportalvip@gmail.com'
+        )
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfileCreate(data, userId) {
+      return data.keys().hasAll(['uid', 'fullName', 'email', 'credits', 'isBlocked', 'role', 'createdAt']) &&
+        data.keys().hasOnly([
+          'uid', 'fullName', 'email', 'phone', 'birthDate', 'birthTime',
+          'timezone', 'credits', 'isBlocked', 'isVerified', 'emailVerified',
+          'phoneVerified', 'mfaEnabled', 'antiFraudScore', 'deviceFingerprint',
+          'role', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid) &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 160 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+        (!('birthDate' in data) || (data.birthDate is string && data.birthDate.size() <= 20)) &&
+        (!('birthTime' in data) || data.birthTime == null || (data.birthTime is string && data.birthTime.size() <= 10)) &&
+        (!('timezone' in data) || (data.timezone is string && data.timezone.size() <= 64)) &&
+        (!('deviceFingerprint' in data) || (data.deviceFingerprint is string && data.deviceFingerprint.size() <= 128)) &&
+        (!('isVerified' in data) || data.isVerified is bool) &&
+        (!('emailVerified' in data) || data.emailVerified is bool) &&
+        (!('phoneVerified' in data) || data.phoneVerified == false) &&
+        (!('mfaEnabled' in data) || data.mfaEnabled == false) &&
+        (!('antiFraudScore' in data) || data.antiFraudScore == 0) &&
+        data.credits is number && data.credits == 0 &&
+        data.isBlocked is bool && data.isBlocked == false &&
+        data.role is string && data.role == 'user' &&
+        data.createdAt == request.time &&
+        (!('updatedAt' in data) || data.updatedAt == request.time);
+    }
+
+    function isValidUserProfileUpdate(data, userId) {
+      return data.uid is string && data.uid == userId && isValidId(data.uid) &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 160 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+        (!('timezone' in data) || (data.timezone is string && data.timezone.size() <= 64)) &&
+        data.credits is number &&
+        data.isBlocked is bool &&
+        data.role is string && (data.role == 'user' || data.role == 'admin') &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidDiaryEntry(data, entryId) {
+      return isValidId(entryId) &&
+        data.keys().hasAll(['id', 'userId', 'title', 'content', 'category', 'date', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'title', 'content', 'category', 'date', 'createdAt', 'updatedAt']) &&
+        data.id is string && data.id == entryId &&
+        data.userId is string && data.userId == request.auth.uid && isValidId(data.userId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 10000 &&
+        data.category is string && data.category in ['sonho', 'sinal', 'intuicao', 'acontecimento'] &&
+        data.date is string && data.date.size() >= 4 && data.date.size() <= 40 &&
+        data.createdAt is timestamp &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    // --- Collection Rules ---
+
+    // Admins RBAC marker (server/console managed only)
+    match /admins/{userId} {
+      allow read, write: if false;
+    }
+
+    // Users Collection (PII isolated to owner or verified admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      // Allow owner to initialize their own non-privileged profile on first Google Sign-In
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfileCreate(incoming(), userId);
+
+      // Tiered Action-Based Update: Owner can only update phone/timezone/updatedAt
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidUserProfileUpdate(incoming(), userId) && (
+          isAdmin() || (
+            isVerifiedUser() &&
+            isOwner(userId) &&
+            incoming().uid == existing().uid &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().credits == existing().credits &&
+            incoming().role == existing().role &&
+            incoming().isBlocked == existing().isBlocked &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['phone', 'timezone', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // Permanent Spiritual Profiles (Owner/Admin read-only, server write)
+    match /spiritual_profiles/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow write: if false;
+    }
+
+    // Living Spiritual History (Owner/Admin read-only, server write)
+    match /spiritual_history/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow write: if false;
+    }
+
+    // Readings Collection (Server Authoritative - Owner/Admin read only)
+    match /readings/{readingId} {
+      allow get: if isValidId(readingId) && (isSignedIn() && (existing().uid == request.auth.uid || isAdmin()));
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow write: if false;
+    }
+
+    // Reading Idempotency (Server only)
+    match /reading_idempotency/{idempotencyId} {
+      allow read, write: if false;
+    }
+
+    // Credit Ledger (Server Authoritative - Owner/Admin read only)
+    match /credit_ledger/{ledgerId} {
+      allow get: if isValidId(ledgerId) && (isSignedIn() && (existing().uid == request.auth.uid || isAdmin()));
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow write: if false;
+    }
+
+    // Payment Orders (Server Authoritative - Owner/Admin read only)
+    match /payment_orders/{orderId} {
+      allow get: if isValidId(orderId) && (isSignedIn() && (existing().uid == request.auth.uid || isAdmin()));
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow write: if false;
+    }
+
+    // Special Orders (Server only)
+    match /special_orders/{orderId} {
+      allow read, write: if false;
+    }
+
+    // Credit Operations / Idempotency (Server only)
+    match /credit_operations/{opId} {
+      allow read, write: if false;
+    }
+
+    // Oracle Operations / Idempotency (Server only)
+    match /oracle_operations/{opId} {
+      allow read, write: if false;
+    }
+
+    // Diary Entries (Private CRUD strictly scoped to owner)
+    match /diary/{entryId} {
+      allow get: if isValidId(entryId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isVerifiedUser() &&
+        isValidDiaryEntry(incoming(), entryId) &&
+        incoming().createdAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidDiaryEntry(incoming(), entryId) &&
+        existing().userId == request.auth.uid &&
+        incoming().userId == existing().userId &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'category', 'date', 'updatedAt']);
+      allow delete: if isValidId(entryId) && isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    // Security Logs (Server only)
+    match /security_logs/{logId} {
+      allow read, write: if false;
+    }
+
+    // Distributed Rate Limits (Server only)
+    match /rate_limits/{bucketId} {
+      allow read, write: if false;
+    }
+  }
+}

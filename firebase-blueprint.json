@@ -1,0 +1,360 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Perfil privado do consulente (contém PII — leitura restrita ao próprio dono ou admin).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 180
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "birthDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "birthTime": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "timezone": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "credits": {
+          "type": "number",
+          "description": "Saldo autoritativo gerenciado pelo servidor."
+        },
+        "isBlocked": {
+          "type": "boolean"
+        },
+        "isVerified": {
+          "type": "boolean"
+        },
+        "emailVerified": {
+          "type": "boolean"
+        },
+        "phoneVerified": {
+          "type": "boolean"
+        },
+        "mfaEnabled": {
+          "type": "boolean"
+        },
+        "antiFraudScore": {
+          "type": "number"
+        },
+        "deviceFingerprint": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "admin"]
+        },
+        "lastPlanId": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "level": {
+          "type": "number"
+        },
+        "xp": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "fullName", "email", "credits", "isBlocked", "role", "createdAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Documento marcador de privilégio administrativo (leitura/escrita bloqueadas para clientes).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid"]
+    },
+    "DiaryEntry": {
+      "title": "DiaryEntry",
+      "description": "Registro privado do diário espiritual do usuário.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10000
+        },
+        "category": {
+          "type": "string",
+          "enum": ["sonho", "sinal", "intuicao", "acontecimento"]
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "userId", "title", "content", "category", "date", "createdAt"]
+    },
+    "OracleReading": {
+      "title": "OracleReading",
+      "description": "Leitura oracular imutável registrada pelo servidor.",
+      "type": "object",
+      "properties": {
+        "readingId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "oracleType": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "question": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "interpretationHtml": {
+          "type": "string",
+          "maxLength": 50000
+        },
+        "creditCost": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["readingId", "uid", "oracleType", "createdAt"]
+    },
+    "CreditLedgerEntry": {
+      "title": "CreditLedgerEntry",
+      "description": "Extrato imutável de créditos gerenciado exclusivamente pelo servidor.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "uid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "type": {
+          "type": "string",
+          "enum": ["purchase", "reading", "chat", "refund", "admin_adjustment", "promotion"]
+        },
+        "amount": {
+          "type": "number"
+        },
+        "newBalance": {
+          "type": "number"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500
+        }
+      },
+      "required": ["id", "uid", "type", "amount", "newBalance"]
+    },
+    "PaymentOrder": {
+      "title": "PaymentOrder",
+      "description": "Pedido de créditos gerenciado exclusivamente pelo servidor.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "uid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected", "credited", "failed"]
+        }
+      },
+      "required": ["orderId", "uid", "status"]
+    },
+    "SpecialOrder": {
+      "title": "SpecialOrder",
+      "description": "Pedido avulso de plano especial (server-only).",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "uid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "maxLength": 40
+        }
+      },
+      "required": ["orderId", "status"]
+    },
+    "SpiritualProfile": {
+      "title": "SpiritualProfile",
+      "description": "Perfil espiritual permanente calculado pelo servidor.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid"]
+    },
+    "SpiritualHistory": {
+      "title": "SpiritualHistory",
+      "description": "Histórico espiritual vivo mantido pelo servidor.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid"]
+    },
+    "ServerInternalRecord": {
+      "title": "ServerInternalRecord",
+      "description": "Registros internos do backend (idempotência, logs e rate limit) sem acesso pelo cliente.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        }
+      },
+      "required": ["id"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Perfil privado do consulente com PII isolada ao próprio dono ou admin."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Controle RBAC de administradores (escrita bloqueada para clientes)."
+    },
+    "/spiritual_profiles/{userId}": {
+      "schema": { "$ref": "#/entities/SpiritualProfile" },
+      "description": "Perfil espiritual permanente (leitura do dono/admin, escrita server-only)."
+    },
+    "/spiritual_history/{userId}": {
+      "schema": { "$ref": "#/entities/SpiritualHistory" },
+      "description": "Histórico espiritual vivo (leitura do dono/admin, escrita server-only)."
+    },
+    "/readings/{readingId}": {
+      "schema": { "$ref": "#/entities/OracleReading" },
+      "description": "Leituras oraculares imutáveis (leitura do dono/admin, escrita server-only)."
+    },
+    "/reading_idempotency/{idempotencyId}": {
+      "schema": { "$ref": "#/entities/ServerInternalRecord" },
+      "description": "Chaves de idempotência de leituras (acesso exclusivo do servidor)."
+    },
+    "/credit_ledger/{ledgerId}": {
+      "schema": { "$ref": "#/entities/CreditLedgerEntry" },
+      "description": "Extrato imutável de créditos (leitura do dono/admin, escrita server-only)."
+    },
+    "/credit_operations/{opId}": {
+      "schema": { "$ref": "#/entities/ServerInternalRecord" },
+      "description": "Travas de idempotência de operações de crédito (server-only)."
+    },
+    "/oracle_operations/{opId}": {
+      "schema": { "$ref": "#/entities/ServerInternalRecord" },
+      "description": "Travas de idempotência de operações oraculares (server-only)."
+    },
+    "/payment_orders/{orderId}": {
+      "schema": { "$ref": "#/entities/PaymentOrder" },
+      "description": "Pedidos de pagamento de créditos (leitura do dono/admin, escrita server-only)."
+    },
+    "/special_orders/{orderId}": {
+      "schema": { "$ref": "#/entities/SpecialOrder" },
+      "description": "Pedidos especiais avulsos (acesso exclusivo do servidor)."
+    },
+    "/diary/{entryId}": {
+      "schema": { "$ref": "#/entities/DiaryEntry" },
+      "description": "Diário espiritual privado (CRUD restrito ao próprio dono)."
+    },
+    "/security_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ServerInternalRecord" },
+      "description": "Logs de segurança e auditoria (server-only)."
+    },
+    "/rate_limits/{bucketId}": {
+      "schema": { "$ref": "#/entities/ServerInternalRecord" },
+      "description": "Baldes distribuídos de rate limit (server-only)."
+    }
+  }
+}

@@ -93,6 +93,35 @@ async function ragFetch(url: string, init?: RequestInit): Promise<Response> {
   return fetch(url, { ...init, headers });
 }
 
+/** A Vercel aceita no máximo ~4,5 MB por envio: obras grandes vão em partes de até 2,5 MB. */
+const MAX_PART_BYTES = 2_500_000;
+const byteLen = (t: string) => new TextEncoder().encode(t).length;
+
+export function splitLargeText(text: string, maxBytes = MAX_PART_BYTES): string[] {
+  if (byteLen(text) <= maxBytes) return [text];
+  const pack = (pieces: string[], sep: string): string[] => {
+    const out: string[] = [];
+    let cur = '';
+    for (const p of pieces) {
+      const cand = cur ? cur + sep + p : p;
+      if (cur && byteLen(cand) > maxBytes) {
+        out.push(cur);
+        cur = p;
+      } else {
+        cur = cand;
+      }
+    }
+    if (cur) out.push(cur);
+    return out;
+  };
+  // 1º por títulos de parte (# ), 2º por capítulos (## ), 3º por parágrafos
+  let parts = pack(text.split(/\n(?=# )/), '\n');
+  for (const sep of ['\n(?=## )', '\n\n']) {
+    parts = parts.flatMap((p) => (byteLen(p) > maxBytes ? pack(p.split(new RegExp(sep)), sep === '\n\n' ? '\n\n' : '\n') : [p]));
+  }
+  return parts;
+}
+
 function makeLocalId(): string {
   return `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -121,6 +150,8 @@ export const KnowledgeBrain: React.FC = () => {
   const [generateEmbeddings, setGenerateEmbeddings] = useState(false);
   const [queue, setQueue] = useState<QueuedBookItem[]>([]);
   const [ingesting, setIngesting] = useState(false);
+  const [embedding, setEmbedding] = useState(false);
+  const [embedProgress, setEmbedProgress] = useState<string | null>(null);
   const [lastIngestResult, setLastIngestResult] = useState<IngestResultSummary | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -355,48 +386,89 @@ export const KnowledgeBrain: React.FC = () => {
 
     setIngesting(true);
     try {
-      const res = await ragFetch('/api/rag?action=ingest', {
-        method: 'POST',
-        body: JSON.stringify({
-          batchId: batchId.trim() || undefined,
-          items: payloadItems.map((it) => ({
-            title: it.title,
-            author: it.author || undefined,
-            edition: it.edition || undefined,
-            language: it.language || 'pt-BR',
-            tradition: it.tradition,
-            secondaryTraditions: it.secondaryTraditions,
-            sourceKind: it.sourceKind,
-            epistemicDefault: it.epistemicDefault,
-            content: it.content,
-            notes: it.notes || undefined,
-            generateEmbeddings: it.generateEmbeddings,
-          })),
-        }),
+      // Cada obra vai num envio separado; obras grandes são divididas em partes.
+      const expanded = payloadItems.flatMap((it) => {
+        const parts = splitLargeText(it.content);
+        return parts.map((part, k) => ({
+          ...it,
+          title: parts.length > 1 ? `${it.title} — parte ${k + 1} de ${parts.length}` : it.title,
+          content: part,
+        }));
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data?.error || 'Erro ao ingerir lote.');
+      const activeBatch = batchId.trim() || `lote_${Date.now()}`;
+      const total: IngestResultSummary = { batchId: activeBatch, processed: [], duplicates: [], errors: [] };
+
+      for (let k = 0; k < expanded.length; k++) {
+        const it = expanded[k];
+        setBannerInfo(`Enviando ${k + 1} de ${expanded.length}: ${it.title}...`);
+        const res = await ragFetch('/api/rag?action=ingest', {
+          method: 'POST',
+          body: JSON.stringify({
+            batchId: activeBatch,
+            items: [
+              {
+                title: it.title.slice(0, 200),
+                author: it.author || undefined,
+                edition: it.edition || undefined,
+                language: it.language || 'pt-BR',
+                tradition: it.tradition,
+                secondaryTraditions: it.secondaryTraditions,
+                sourceKind: it.sourceKind,
+                epistemicDefault: it.epistemicDefault,
+                content: it.content,
+                notes: it.notes || undefined,
+                generateEmbeddings: it.generateEmbeddings,
+              },
+            ],
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          total.errors.push({ title: it.title, error: data?.error || `Erro ${res.status} ao enviar.` });
+          continue;
+        }
+        total.processed.push(...(data.processed || []));
+        total.duplicates.push(...(data.duplicates || []));
+        total.errors.push(...(data.errors || []));
       }
 
-      setLastIngestResult({
-        batchId: data.batchId,
-        processed: data.processed || [],
-        duplicates: data.duplicates || [],
-        errors: data.errors || [],
-      });
+      setLastIngestResult(total);
       setQueue([]);
       setTitle('');
       setAuthor('');
       setEdition('');
       setContent('');
       setNotes('');
-      setBannerInfo(`Lote ${data.batchId} processado: ${data.processed?.length || 0} obra(s) analisada(s).`);
+      setBannerInfo(
+        `Lote ${activeBatch} processado: ${total.processed.length} obra(s)/parte(s) guardada(s)` +
+          (total.errors.length ? `, ${total.errors.length} com erro.` : '.')
+      );
       await loadCatalogData();
     } catch (err: any) {
       setBannerError(err?.message || 'Falha ao enviar lote para o Cérebro RAG.');
     } finally {
       setIngesting(false);
+    }
+  };
+
+  /** Gera os embeddings (busca por significado) em rodadas, até terminar. */
+  const handleEmbedAll = async () => {
+    setBannerError(null);
+    setEmbedding(true);
+    try {
+      for (let round = 0; round < 500; round++) {
+        const res = await ragFetch('/api/rag?action=embed', { method: 'POST', body: JSON.stringify({ maxChunks: 200 }) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data?.error || `Erro ${res.status} ao gerar embeddings.`);
+        setEmbedProgress(`${data.embeddedChunks} de ${data.totalChunks} fragmentos prontos (modelo ${data.model}).`);
+        if (data.error) throw new Error(data.error);
+        if (!data.remaining || !data.processed) break;
+      }
+      await loadCatalogData();
+    } catch (err: any) {
+      setBannerError(err?.message || 'Falha ao gerar embeddings.');
+    } finally {
+      setEmbedding(false);
     }
   };
 
@@ -825,7 +897,7 @@ export const KnowledgeBrain: React.FC = () => {
                 onChange={(e) => setGenerateEmbeddings(e.target.checked)}
                 className="h-4 w-4 accent-[#D4AF37]"
               />
-              <span>Gerar embeddings vetoriais Gemini quando GEMINI_API_KEY estiver configurada (até 40 fragmentos por obra)</span>
+              <span>Gerar embeddings já no envio (só para obras pequenas, até 40 fragmentos; para as grandes use o botão “Gerar busca por significado”)</span>
             </label>
 
             <div className="mt-5 flex flex-wrap gap-3">
@@ -846,7 +918,17 @@ export const KnowledgeBrain: React.FC = () => {
                 {ingesting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Layers className="h-4 w-4" />}
                 <span>{ingesting ? 'Indexando lote...' : queue.length > 0 ? `Processar lote (${queue.length})` : 'Processar obra agora'}</span>
               </button>
+              <button
+                type="button"
+                disabled={embedding || ingesting}
+                onClick={() => void handleEmbedAll()}
+                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#D4AF37]/50 bg-black/70 px-4 py-2 text-xs font-bold text-[#F5D67A] hover:bg-red-950/60 disabled:opacity-60 cursor-pointer"
+              >
+                {embedding ? <Loader2 className="h-4 w-4 animate-spin" /> : <Layers className="h-4 w-4" />}
+                <span>{embedding ? 'Gerando busca por significado...' : 'Gerar busca por significado (embeddings)'}</span>
+              </button>
             </div>
+            {embedProgress && <p className="mt-3 text-xs text-[#F5D67A]">{embedProgress}</p>}
           </div>
 
           {/* Right Panel: Queue & Ingestion Report */}

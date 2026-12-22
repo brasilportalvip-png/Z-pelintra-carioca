@@ -5,6 +5,7 @@ import {
   auditBrain,
   deepQuery,
   deleteBook,
+  embedPendingChunks,
   exportMemory,
   importMemory,
   ingestBatch,
@@ -12,6 +13,7 @@ import {
   loadCatalog,
   loadGraph,
 } from '../serverlib/services/ragService.js';
+import { ragBackend, ragFlush, ragReady } from '../serverlib/services/ragStore.js';
 import { requireAdmin, requireAuth, type AuthenticatedRequest } from '../serverlib/middleware/auth.js';
 import { logger } from '../serverlib/services/logger.js';
 
@@ -68,6 +70,8 @@ async function authorizeRag(
   if (isProd || hasAdminConfig) {
     const authReq = req as AuthenticatedRequest;
     const ok = mode === 'admin' ? await requireAdmin(authReq, res) : await requireAuth(authReq, res);
+    // Só depois de autorizado carrega o cérebro do armazenamento permanente (Firestore).
+    if (ok) await ragReady();
     return { ok, localPreviewMode: false };
   }
 
@@ -92,9 +96,11 @@ export default async function handler(req: Request, res: Response) {
         const graph = loadGraph();
         return res.status(200).json({
           localPreviewMode: auth.localPreviewMode,
+          storage: ragBackend(),
           areas: RELIGIOUS_AREAS,
           totalBooks: catalog.length,
           totalChunks: catalog.reduce((acc, b) => acc + b.chunkCount, 0),
+          embeddedChunks: catalog.reduce((acc, b) => acc + (b.embeddedChunks || 0), 0),
           crossReferencesCount: graph.crossReferences.length,
           catalog,
         });
@@ -117,7 +123,9 @@ export default async function handler(req: Request, res: Response) {
       }
 
       if (action === 'audit') {
-        return res.status(200).json({ localPreviewMode: auth.localPreviewMode, audit: auditBrain() });
+        const audit = auditBrain();
+        await ragFlush();
+        return res.status(200).json({ localPreviewMode: auth.localPreviewMode, audit });
       }
 
       if (action === 'export') {
@@ -151,6 +159,7 @@ export default async function handler(req: Request, res: Response) {
           return res.status(400).json({ error: 'Dados do lote inválidos.', details: parsed.error.format() });
         }
         const result = await ingestBatch(parsed.data.items, parsed.data.batchId);
+        await ragFlush();
         return res.status(200).json({ localPreviewMode: auth.localPreviewMode, ...result });
       }
 
@@ -160,6 +169,7 @@ export default async function handler(req: Request, res: Response) {
           return res.status(400).json({ error: 'Envie o objeto bundle para importação.' });
         }
         const result = importMemory(bundle);
+        await ragFlush();
         return res.status(200).json({ localPreviewMode: auth.localPreviewMode, ...result });
       }
 
@@ -170,7 +180,15 @@ export default async function handler(req: Request, res: Response) {
         }
         const deleted = deleteBook(parsed.data.bookId);
         if (!deleted) return res.status(404).json({ error: 'Obra não encontrada.' });
+        await ragFlush();
         return res.status(200).json({ localPreviewMode: auth.localPreviewMode, deleted: true });
+      }
+
+      if (action === 'embed') {
+        const max = Math.max(10, Math.min(400, Number(req.body?.maxChunks) || 200));
+        const result = await embedPendingChunks(max);
+        await ragFlush();
+        return res.status(200).json({ localPreviewMode: auth.localPreviewMode, ...result });
       }
 
       return res.status(400).json({ error: 'Ação POST inválida.' });

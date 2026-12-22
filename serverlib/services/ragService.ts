@@ -1,5 +1,3 @@
-import fs from 'fs';
-import path from 'path';
 import crypto from 'crypto';
 import {
   RELIGIOUS_AREAS,
@@ -18,12 +16,18 @@ import {
 } from '../../src/types/rag.js';
 import { getGeminiClient } from './geminiService.js';
 import { logger } from './logger.js';
-
-const RAG_BASE_DIR = path.resolve(process.cwd(), 'data', 'rag-brain');
-const CHUNKS_DIR = path.join(RAG_BASE_DIR, 'chunks');
-const CATALOG_PATH = path.join(RAG_BASE_DIR, 'catalog.json');
-const GRAPH_PATH = path.join(RAG_BASE_DIR, 'graph.json');
-const AUDIT_LOG_PATH = path.join(RAG_BASE_DIR, 'audit-log.json');
+import {
+  registerTermizer,
+  storeDeleteChunks,
+  storeLoadAudit,
+  storeLoadCatalog,
+  storeLoadChunks,
+  storeLoadGraph,
+  storeSaveAudit,
+  storeSaveCatalog,
+  storeSaveChunks,
+  storeSaveGraph,
+} from './ragStore.js';
 
 const SAFE_ID_REGEX = /^[a-zA-Z0-9_-]{3,80}$/;
 
@@ -65,22 +69,6 @@ const KNOWN_PLACES = [
   'belém', 'belem', 'mecca', 'israel', 'arabia', 'brasil', 'haiti', 'cuba', 'calunga',
 ];
 
-function ensureDirectories(): void {
-  fs.mkdirSync(RAG_BASE_DIR, { recursive: true });
-  fs.mkdirSync(CHUNKS_DIR, { recursive: true });
-}
-
-function resolveChunkFile(bookId: string): string {
-  if (!SAFE_ID_REGEX.test(bookId)) {
-    throw new Error(`Identificador de livro inválido: ${bookId}`);
-  }
-  const resolved = path.resolve(CHUNKS_DIR, `${bookId}.json`);
-  if (!resolved.startsWith(CHUNKS_DIR + path.sep)) {
-    throw new Error('Tentativa de acesso fora do diretório permitido.');
-  }
-  return resolved;
-}
-
 function normalizeText(input: string): string {
   return String(input || '')
     .toLowerCase()
@@ -94,6 +82,14 @@ function tokenizeTerms(input: string): string[] {
     .split(/\s+/)
     .filter((w) => w.length >= 3 && !STOPWORDS_PT.has(w));
 }
+
+/** Termos de busca de um fragmento: o título da seção também conta (ex.: "O baralho Kipper"). */
+function chunkTerms(section: string, text: string): string[] {
+  const sec = section && section !== 'Seção geral' ? `${section} ` : '';
+  return tokenizeTerms(`${sec}${text}`).slice(0, 220);
+}
+
+registerTermizer((c) => chunkTerms(c.section, c.text));
 
 function computeShingleFingerprint(text: string): string[] {
   const words = tokenizeTerms(text).slice(0, 600);
@@ -117,52 +113,24 @@ function jaccardSimilarity(a: string[], b: string[]): number {
   return union === 0 ? 0 : inter / union;
 }
 
-function readJsonSafe<T>(filePath: string, fallback: T): T {
-  try {
-    if (!fs.existsSync(filePath)) return fallback;
-    const raw = fs.readFileSync(filePath, 'utf-8');
-    return JSON.parse(raw) as T;
-  } catch (err) {
-    logger.warn('RAG readJsonSafe fallback triggered', { filePath, error: String(err) });
-    return fallback;
-  }
-}
-
-function writeJsonAtomic(filePath: string, data: unknown): void {
-  ensureDirectories();
-  const tmpPath = `${filePath}.tmp.${crypto.randomUUID()}`;
-  fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf-8');
-  fs.renameSync(tmpPath, filePath);
-}
-
 export function loadCatalog(): RagBookRecord[] {
-  ensureDirectories();
-  return readJsonSafe<RagBookRecord[]>(CATALOG_PATH, []);
+  return storeLoadCatalog();
 }
 
 export function saveCatalog(catalog: RagBookRecord[]): void {
-  writeJsonAtomic(CATALOG_PATH, catalog);
+  storeSaveCatalog(catalog);
 }
 
 export function loadGraph(): RagConceptGraph {
-  ensureDirectories();
-  return readJsonSafe<RagConceptGraph>(GRAPH_PATH, {
-    updatedAt: new Date().toISOString(),
-    concepts: {},
-    symbols: {},
-    places: {},
-    crossReferences: [],
-  });
+  return storeLoadGraph();
 }
 
 export function loadBookChunks(bookId: string): RagChunk[] {
-  const filePath = resolveChunkFile(bookId);
-  return readJsonSafe<RagChunk[]>(filePath, []);
+  return storeLoadChunks(bookId);
 }
 
 function saveBookChunks(bookId: string, chunks: RagChunk[]): void {
-  const filePath = resolveChunkFile(bookId);
-  writeJsonAtomic(filePath, chunks);
+  storeSaveChunks(bookId, chunks);
 }
 
 export function hasAnyIndexedBooks(): boolean {
@@ -417,7 +385,7 @@ function splitIntoSemanticChunks(params: {
         charEnd: seg.charEnd,
         text: seg.text,
         tokenEstimate: Math.ceil(seg.text.length / 4),
-        normalizedTerms: tokenizeTerms(seg.text).slice(0, 160),
+        normalizedTerms: chunkTerms(seg.section, seg.text),
         ...meta,
       });
       idx++;
@@ -454,7 +422,7 @@ function splitIntoSemanticChunks(params: {
             charEnd: seg.charStart + sliceEnd,
             text: chunkText,
             tokenEstimate: Math.ceil(chunkText.length / 4),
-            normalizedTerms: tokenizeTerms(chunkText).slice(0, 160),
+            normalizedTerms: chunkTerms(seg.section, chunkText),
             ...meta,
           });
           idx++;
@@ -468,22 +436,105 @@ function splitIntoSemanticChunks(params: {
   return chunks;
 }
 
-async function computeGeminiEmbedding(text: string): Promise<number[] | null> {
+const EMBEDDING_DIM = 768;
+
+function embeddingModel(): string {
+  return process.env.GEMINI_EMBEDDING_MODEL?.trim() || 'gemini-embedding-001';
+}
+
+async function embedTexts(texts: string[], taskType: 'RETRIEVAL_DOCUMENT' | 'RETRIEVAL_QUERY'): Promise<Array<number[] | null>> {
   const ai = getGeminiClient();
-  if (!ai) return null;
+  if (!ai || texts.length === 0) return texts.map(() => null);
+  const res: any = await (ai.models as any).embedContent({
+    model: embeddingModel(),
+    contents: texts.map((t) => t.slice(0, 6000)),
+    config: { outputDimensionality: EMBEDDING_DIM, taskType },
+  });
+  const list: any[] = res?.embeddings || (res?.embedding ? [res.embedding] : []);
+  return texts.map((_, i) => {
+    const values = list[i]?.values;
+    return Array.isArray(values) && values.length > 0 && typeof values[0] === 'number' ? values : null;
+  });
+}
+
+async function computeGeminiEmbedding(text: string, taskType: 'RETRIEVAL_DOCUMENT' | 'RETRIEVAL_QUERY' = 'RETRIEVAL_QUERY'): Promise<number[] | null> {
   try {
-    const res: any = await (ai.models as any).embedContent({
-      model: process.env.GEMINI_EMBEDDING_MODEL?.trim() || 'text-embedding-004',
-      contents: text.slice(0, 6000),
-    });
-    const values = res?.embedding?.values || res?.embeddings?.[0]?.values;
-    if (Array.isArray(values) && values.length > 0 && typeof values[0] === 'number') {
-      return values;
-    }
+    const [v] = await embedTexts([text], taskType);
+    return v;
   } catch (err) {
     logger.warn('RAG embedding unavailable; falling back to BM25/TF-IDF', { error: String(err) });
+    return null;
   }
-  return null;
+}
+
+/**
+ * Gera embeddings para os fragmentos que ainda não têm, em lotes,
+ * respeitando o tempo de uma chamada na Vercel. Pode ser chamada várias
+ * vezes: continua de onde parou e nunca refaz o que já está pronto.
+ */
+export async function embedPendingChunks(maxChunks = 200): Promise<{
+  processed: number;
+  remaining: number;
+  totalChunks: number;
+  embeddedChunks: number;
+  model: string;
+  error?: string;
+}> {
+  const catalog = loadCatalog();
+  const pending: Array<{ bookId: string; idx: number; text: string }> = [];
+  let totalChunks = 0;
+  let embeddedChunks = 0;
+  const chunksByBook = new Map<string, RagChunk[]>();
+  for (const book of catalog) {
+    const chunks = loadBookChunks(book.bookId);
+    chunksByBook.set(book.bookId, chunks);
+    chunks.forEach((c, idx) => {
+      totalChunks++;
+      if (Array.isArray(c.embedding) && c.embedding.length > 0) embeddedChunks++;
+      else if (pending.length < maxChunks) pending.push({ bookId: book.bookId, idx, text: c.text });
+    });
+  }
+
+  let processed = 0;
+  let error: string | undefined;
+  const touched = new Set<string>();
+  const started = Date.now();
+  for (let i = 0; i < pending.length; i += 100) {
+    if (Date.now() - started > 40_000) break; // deixa folga para gravar antes dos 60 s
+    const slice = pending.slice(i, i + 100);
+    try {
+      const vectors = await embedTexts(slice.map((p) => p.text), 'RETRIEVAL_DOCUMENT');
+      slice.forEach((p, k) => {
+        const v = vectors[k];
+        if (v) {
+          chunksByBook.get(p.bookId)![p.idx].embedding = v;
+          touched.add(p.bookId);
+          processed++;
+        }
+      });
+      if (vectors.every((v) => !v)) {
+        error = 'A IA não devolveu embeddings (confira GEMINI_API_KEY).';
+        break;
+      }
+    } catch (err: any) {
+      error = String(err?.message || err).replace(/AIza[0-9A-Za-z_\-]{10,}/g, '[chave]').slice(0, 200);
+      break;
+    }
+  }
+
+  if (touched.size > 0) {
+    for (const bookId of touched) saveBookChunks(bookId, chunksByBook.get(bookId)!);
+    const updated = catalog.map((b) => {
+      if (!touched.has(b.bookId)) return b;
+      const list = chunksByBook.get(b.bookId) || [];
+      const done = list.filter((c) => Array.isArray(c.embedding) && c.embedding.length > 0).length;
+      return { ...b, hasEmbeddings: done > 0, embeddedChunks: done, updatedAt: new Date().toISOString() };
+    });
+    saveCatalog(updated);
+  }
+
+  embeddedChunks += processed;
+  return { processed, remaining: totalChunks - embeddedChunks, totalChunks, embeddedChunks, model: embeddingModel(), ...(error ? { error } : {}) };
 }
 
 function cosineSimilarity(a: number[], b: number[]): number {
@@ -585,7 +636,7 @@ export function rebuildConceptGraph(catalog?: RagBookRecord[]): RagConceptGraph 
     places,
     crossReferences,
   };
-  writeJsonAtomic(GRAPH_PATH, graph);
+  storeSaveGraph(graph);
   return graph;
 }
 
@@ -605,7 +656,6 @@ export interface IngestBookInput {
 }
 
 export async function ingestBook(input: IngestBookInput): Promise<{ book: RagBookRecord; isDuplicate: boolean }> {
-  ensureDirectories();
   const content = String(input.content || '').trim();
   if (content.length < 40) {
     throw new Error('O conteúdo do livro/trecho é muito curto (mínimo 40 caracteres).');
@@ -657,7 +707,7 @@ export async function ingestBook(input: IngestBookInput): Promise<{ book: RagBoo
   if (input.generateEmbeddings && getGeminiClient() && chunks.length <= 40) {
     let embeddedCount = 0;
     for (const chunk of chunks) {
-      const emb = await computeGeminiEmbedding(chunk.text);
+      const emb = await computeGeminiEmbedding(chunk.text, 'RETRIEVAL_DOCUMENT');
       if (emb) {
         chunk.embedding = emb;
         embeddedCount++;
@@ -778,12 +828,7 @@ export function deleteBook(bookId: string): boolean {
   catalog.splice(idx, 1);
   saveCatalog(catalog);
 
-  try {
-    const filePath = resolveChunkFile(bookId);
-    if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
-  } catch (err) {
-    logger.warn('Failed to remove chunk file during deleteBook', { bookId, error: String(err) });
-  }
+  storeDeleteChunks(bookId);
 
   rebuildConceptGraph(catalog);
   return true;
@@ -893,7 +938,7 @@ export async function deepQuery(params: {
       lexicalScore: Number(bm25.toFixed(4)),
       vectorScore: vectorScore !== null ? Number(vectorScore.toFixed(4)) : null,
       excerpt: chunk.text.slice(0, 750),
-      citationLabel: `[${chunk.bookTitle} | ${chunk.author} | ${chunk.tradition} | ${chunk.chapter} | ${pageLabel}]`,
+      citationLabel: `[${chunk.bookTitle} | ${chunk.author} | ${chunk.tradition} | ${chunk.chapter}${chunk.section && chunk.section !== chunk.chapter ? ` › ${chunk.section}` : ''} | ${pageLabel}]`,
       matchedTerms: Array.from(new Set(matchedTerms)),
       concepts: chunk.concepts,
       symbols: chunk.symbols,
@@ -1122,14 +1167,14 @@ export function auditBrain(): RagAuditReport {
   };
 
   try {
-    const history = readJsonSafe<Array<{ generatedAt: string; totalBooks: number; totalChunks: number; errors: number }>>(AUDIT_LOG_PATH, []);
+    const history = storeLoadAudit();
     history.unshift({
       generatedAt: report.generatedAt,
       totalBooks: report.totalBooks,
       totalChunks: report.totalChunks,
       errors: report.errors.length,
     });
-    writeJsonAtomic(AUDIT_LOG_PATH, history.slice(0, 50));
+    storeSaveAudit(history.slice(0, 50));
   } catch {
     // non-fatal
   }

@@ -71,7 +71,7 @@ export default async function handler(req: Request, res: Response) {
       status: 'unready',
       liveness: true,
       readiness: false,
-      service: 'Reino de Maria Padilha',
+      service: 'Zé Pelintra Carioca',
       timestamp: new Date().toISOString(),
     });
   }
@@ -80,7 +80,7 @@ export default async function handler(req: Request, res: Response) {
     status: readiness ? 'online' : 'degraded',
     liveness: true,
     readiness,
-    service: 'Reino de Maria Padilha',
+    service: 'Zé Pelintra Carioca',
     version: '2.0.0',
     timestamp: new Date().toISOString(),
   });

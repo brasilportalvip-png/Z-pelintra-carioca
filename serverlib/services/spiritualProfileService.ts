@@ -121,7 +121,7 @@ function deriveArchetypesAndKarmicPatterns(
   const spiritualChallenges = [
     `Não carregar o fardo alheio como se fosse dever exclusivo seu.`,
     `Moderar o julgamento severo quando as expectativas não são atendidas.`,
-    `Silenciar o ruído mental para escutar os conselhos sagrados de Maria Padilha.`,
+    `Silenciar o ruído mental para escutar os conselhos sagrados de Seu Zé Pelintra.`,
   ];
 
   return {

@@ -355,6 +355,18 @@
     "/rate_limits/{bucketId}": {
       "schema": { "$ref": "#/entities/ServerInternalRecord" },
       "description": "Baldes distribuídos de rate limit (server-only)."
+    },
+    "/rag_books/{bookId}": {
+      "schema": { "$ref": "#/entities/ServerInternalRecord" },
+      "description": "Ficha de cada obra do Cérebro RAG (server-only)."
+    },
+    "/rag_chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/ServerInternalRecord" },
+      "description": "Fragmentos das obras do Cérebro RAG em blocos de até ~800 KB, com embeddings compactos (server-only)."
+    },
+    "/rag_meta/{docId}": {
+      "schema": { "$ref": "#/entities/ServerInternalRecord" },
+      "description": "Grafo de conceitos, histórico de auditoria e revisão do Cérebro RAG (server-only)."
     }
   }
 }

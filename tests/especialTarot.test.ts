@@ -29,7 +29,7 @@ describe('Plano Especial: Magia do Tarot (jogo com o Cigano)', () => {
     expect(TAROT_PLAN.details.join(' ')).toMatch(/78 cartas.*1 hora.*vídeo no WhatsApp.*foto e áudio/);
     expect(formatWhatsapp(TAROT_PLAN.whatsapp)).toBe('(22) 99857-9764');
     const msg = bookingMessage(TAROT_PLAN, { orderId: 'esp_x', paymentId: '123' });
-    expect(msg).toMatch(/Maria Padilha/);
+    expect(msg).toMatch(/Zé Pelintra Carioca/);
     expect(msg).toMatch(/Pagamento Mercado Pago nº 123/);
     expect(whatsappLink(TAROT_PLAN, msg)).toMatch(/^https:\/\/wa\.me\/5522998579764\?text=/);
   });

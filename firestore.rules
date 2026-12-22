@@ -216,5 +216,16 @@ service cloud.firestore {
     match /rate_limits/{bucketId} {
       allow read, write: if false;
     }
+
+    // Cérebro RAG (livros, fragmentos e grafo) — só o servidor lê e grava
+    match /rag_books/{bookId} {
+      allow read, write: if false;
+    }
+    match /rag_chunks/{chunkId} {
+      allow read, write: if false;
+    }
+    match /rag_meta/{docId} {
+      allow read, write: if false;
+    }
   }
 }

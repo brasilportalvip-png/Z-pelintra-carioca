@@ -75,6 +75,8 @@ export interface RagBookRecord {
   ocrWarnings: RagOcrWarning[];
   uninterpretableNotes: string[];
   hasEmbeddings: boolean;
+  /** Quantos fragmentos já têm embedding (busca por significado). */
+  embeddedChunks?: number;
   notes?: string;
   createdAt: string;
   updatedAt: string;

@@ -28,6 +28,7 @@ import {
 } from '../serverlib/services/spiritualProfileService.js';
 import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPersona.js';
 import { deepQuery as queryRagBrain, loadCatalog as loadRagCatalog } from '../serverlib/services/ragService.js';
+import { ragReady } from '../serverlib/services/ragStore.js';
 
 export type ChatMessageType = 'CONVERSATION' | 'SUPPORT' | 'ORACLE_QUESTION' | 'ORACLE_FOLLOWUP';
 
@@ -242,14 +243,15 @@ try {
   // Optional read-only RAG citation lookup (only when books exist in the knowledge brain)
   let ragContextBlock = '';
   try {
+    await ragReady();
     if (loadRagCatalog().length > 0) {
-      const ragRes = await queryRagBrain({ query: message, limit: 3, useAiSynthesis: false });
+      const ragRes = await queryRagBrain({ query: message, limit: 5, useAiSynthesis: false });
       if (ragRes.hits.length > 0) {
         ragContextBlock = [
           '\n--- REFERÊNCIAS DO CÉREBRO RAG (NÃO INVENTAR CITAÇÕES; SEPARAR DOUTRINAS) ---',
           ...ragRes.hits.map(
             (h, idx) =>
-              `${idx + 1}. ${h.citationLabel} [${h.epistemicType}]: "${h.excerpt.slice(0, 320).replace(/\s+/g, ' ').trim()}"`
+              `${idx + 1}. ${h.citationLabel} [${h.epistemicType}]: "${h.excerpt.slice(0, 700).replace(/\s+/g, ' ').trim()}"`
           ),
         ].join('\n');
       }

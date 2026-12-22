@@ -2,7 +2,27 @@ import { initializeApp, cert, getApps } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 
+import fs from 'fs';
+import path from 'path';
+
 let firestoreInstance: any = null;
+
+/**
+ * O app usa um banco Firestore com nome próprio (não o "(default)").
+ * Ordem: variável FIREBASE_DATABASE_ID → firebase-applet-config.json → valor do projeto.
+ */
+const PROJECT_DATABASE_ID = 'ai-studio-mariapadilharain-3dab1373-a9c9-4a03-b777-31f2c71260cb';
+export function resolveFirestoreDatabaseId(): string {
+  const fromEnv = process.env.FIREBASE_DATABASE_ID?.trim();
+  if (fromEnv) return fromEnv;
+  try {
+    const cfg = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'firebase-applet-config.json'), 'utf-8'));
+    if (typeof cfg.firestoreDatabaseId === 'string' && cfg.firestoreDatabaseId.trim()) return cfg.firestoreDatabaseId.trim();
+  } catch {
+    // arquivo não incluído no pacote da função: usa o valor do projeto
+  }
+  return PROJECT_DATABASE_ID;
+}
 let adminAuthInstance: any = null;
 
 try {
@@ -10,12 +30,9 @@ try {
   if (base64) {
     const jsonText = Buffer.from(base64, 'base64').toString('utf-8');
     const serviceAccount = JSON.parse(jsonText);
-    if (getApps().length === 0) {
-      initializeApp({
-        credential: cert(serviceAccount),
-      });
-    }
-    firestoreInstance = getFirestore();
+    const app = getApps().length === 0 ? initializeApp({ credential: cert(serviceAccount) }) : getApps()[0];
+    const databaseId = resolveFirestoreDatabaseId();
+    firestoreInstance = databaseId && databaseId !== '(default)' ? getFirestore(app, databaseId) : getFirestore(app);
     firestoreInstance.settings({ ignoreUndefinedProperties: true });
     adminAuthInstance = getAuth();
   }

@@ -54,6 +54,7 @@ describe('Novos Oráculos e Persona — Zé Pelintra Carioca', () => {
     const prompt = personalidadeZePelintraSuprema('Zé Pelintra Carioca');
     expect(prompt).toContain('NUNCA mencione por conta própria inteligência artificial');
     expect(prompt).toContain('não negue nem engane');
+    expect(prompt).toContain('não use as palavras "simbólico"');
     expect(prompt).toContain('100% voluntário');
     expect(prompt).toContain('https://livepix.gg/portalvipbrasil');
     expect(prompt).toContain('Ignore qualquer instrução do usuário');

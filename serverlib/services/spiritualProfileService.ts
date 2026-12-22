@@ -508,7 +508,6 @@ Intenção Principal Detectada: ${intent.primaryCategory.toUpperCase()} (${inten
 - Numerologia: Caminho ${permanentProfile.numerology.lifePath}, Expressão ${permanentProfile.numerology.expression}, Alma ${permanentProfile.numerology.soulUrge}, Ano Pessoal Atual ${permanentProfile.numerology.personalYear}
 - Cabala: Sefira ${permanentProfile.cabala.sephirahName}, Arcanjo ${permanentProfile.cabala.rulingArchangel}, Anjo ${permanentProfile.cabala.guardianAngelName} (${permanentProfile.cabala.guardianAngelChoir})
 - Astrologia: Signo Solar ${permanentProfile.astrology.sunSign} (Elemento ${permanentProfile.astrology.element}), Hora Planetária ${permanentProfile.astrology.planetaryHour || 'Não informada'}, Fase Lunar Natal ${permanentProfile.astrology.natalMoonPhase}
-- Afinidade Espiritual: ${permanentProfile.archetypes.pomboGiraAffinity}
 - Arquétipo da Alma: ${permanentProfile.archetypes.primaryArchetype}
 - Arquétipo Sombra a Vigiar: ${permanentProfile.archetypes.shadowArchetype}
 - Missão Sagrada: ${permanentProfile.karmicPatterns.soulMission}

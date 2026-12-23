@@ -163,14 +163,15 @@ if (opCheck.status === 'processing') {
     return res.status(400).json({ error: calcErr.message || 'Erro ao processar mapas de compatibilidade.' });
   }
 
-  // Livros do Cérebro: os dois signos, as três cartas e o tema da relação.
+  // Livros do Cérebro: signo, número, sefirá e anjo dos dois, as três cartas e o tema da relação.
   const signs = [...new Set([synastryReport.person1.astrology.sunSign, synastryReport.person2.astrology.sunSign])];
   let bookFailed = false;
   const bookContext = await requireBookContext(
     [
       ...signs.flatMap((sunSign) => oracleBookQuestions({ astrology: { sunSign } }, '')),
       ...oracleBookQuestions({ tarotSpread: synastryReport.tarotSpread }, 'amor entre o casal, união, respeito e confiança no relacionamento'),
-    ],
+      ...[synastryReport.person1, synastryReport.person2].flatMap((p) => oracleBookQuestions({ numerology: p.numerology, cabala: p.cabala }, '')),
+    ].filter((q, i, all) => all.findIndex((o) => o.query === q.query) === i),
     correlationId
   ).catch(() => { bookFailed = true; return ''; });
 

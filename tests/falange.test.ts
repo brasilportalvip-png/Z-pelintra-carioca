@@ -89,6 +89,12 @@ describe('Falange: só quem está no livro', () => {
     for (const pg of MAJOR_POMBO_GIRAS) expect(findFalange(pg.name)).toBeDefined();
   });
 
+  it('as entidades de amor trazem as amarrações e os banhos do livro', () => {
+    const trabalhos = (n: string) => (findFalange(n)?.works || []).join(' | ');
+    for (const n of ['Maria Padilha das Almas', 'Pombo Gira Cigana', 'Pombo Gira das Sete Saias', 'Rosa Vermelha', 'Pombagira do Amor']) expect(trabalhos(n), n).toMatch(/amarração/i);
+    for (const n of ['Zé Pelintra', 'Tranca-Rua', 'Veludo']) expect(trabalhos(n), n).toMatch(/dominação/i);
+  });
+
   it('mostra o que o livro diz e deixa em branco o que ele não diz', async () => {
     await enviarLivro();
     const livro = (await getFalange())!;

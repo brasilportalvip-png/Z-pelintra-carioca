@@ -225,6 +225,7 @@ ${JSON.stringify(params.rawOracleResult || {}, null, 2)}
   for (let level = 0; level < chain.length; level++) {
     const model = chain[level];
     let useThinkingConfig = true;
+    let room = 1;
 
     // Global timeout check
     if (Date.now() - startTime >= globalTimeout) {
@@ -255,7 +256,7 @@ ${JSON.stringify(params.rawOracleResult || {}, null, 2)}
           config: buildGenerationConfig(
             params.systemInstruction,
             params.temperature,
-            params.maxTokens,
+            (params.maxTokens ?? 1500) * room,
             useThinkingConfig
           ) as any,
         });
@@ -264,6 +265,15 @@ ${JSON.stringify(params.rawOracleResult || {}, null, 2)}
           if (timeoutHandle) clearTimeout(timeoutHandle);
         });
         const text = response.text?.trim() || '';
+
+        // Texto cortado no meio nunca é entregue: tenta de novo com mais espaço e depois no próximo modelo.
+        const stopped = response?.candidates?.[0]?.finishReason;
+        if (text && stopped && !/STOP|UNSPECIFIED/.test(stopped)) {
+          lastError = new Error(`CUT_RESPONSE: ${model} finishReason=${stopped}`);
+          logger.warn('Gemini returned a cut text', { model, level, finishReason: stopped }, params.correlationId);
+          room = 4;
+          continue;
+        }
 
         if (text) {
           recordSuccess(model);

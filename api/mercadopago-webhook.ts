@@ -1,20 +1,18 @@
 import type { Request, Response } from 'express';
 import crypto from 'crypto';
 import { firestore } from '../serverlib/_firebaseAdmin.js';
-import { addPurchaseCredits } from '../serverlib/services/creditService.js';
+import { noteProviderStatus, settleCreditOrder } from '../serverlib/services/paymentService.js';
 import { logger } from '../serverlib/services/logger.js';
-import type { PaymentOrder } from '../src/types/spiritual.js';
 import { settleSpecialOrder } from '../serverlib/services/specialPlanService.js';
 
 function extractPaymentId(req: Request): string | null {
-  return (
-    req.body?.data?.id ||
-    req.body?.id ||
+  // `body.id` é o número do aviso, não do pagamento: usar ele perderia a compra.
+  const id =
     (req.query?.['data.id'] as string) ||
+    req.body?.data?.id ||
     (req.query?.id as string) ||
-    (req.query?.payment_id as string) ||
-    null
-  );
+    (req.query?.payment_id as string);
+  return id ? String(id) : null;
 }
 
 export function verifyMercadoPagoSignature(
@@ -42,16 +40,8 @@ export function verifyMercadoPagoSignature(
     return false;
   }
 
-  // Replay protection: verify signature timestamp is within 15-minute window
-  const tsNum = parseInt(ts, 10);
-  if (!isNaN(tsNum)) {
-    const tsMs = tsNum > 1e11 ? tsNum : tsNum * 1000;
-    const diff = Math.abs(Date.now() - tsMs);
-    if (diff > 15 * 60 * 1000) {
-      return false;
-    }
-  }
-
+  // O Mercado Pago repete o aviso por dias quando não consegue entregar. Repetir não
+  // credita de novo: o valor vem da API deles e cada pagamento só entra uma vez.
   // Mercado Pago manifest format: "id:<data.id>;request-id:<x-request-id>;ts:<ts>;"
   const manifest = `id:${dataId};request-id:${xRequestId};ts:${ts};`;
   const computedHash = crypto.createHmac('sha256', secretKey).update(manifest).digest('hex');
@@ -66,6 +56,12 @@ export function verifyMercadoPagoSignature(
 export default async function handler(req: Request, res: Response) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Método não permitido.' });
+  }
+
+  // Avisos de outros assuntos (merchant_order, plano, assinatura...) não são pagamento.
+  const topic = String(req.body?.type || req.query?.type || req.query?.topic || req.body?.topic || 'payment');
+  if (topic !== 'payment') {
+    return res.status(200).json({ received: true, ignored: true, reason: 'not_a_payment' });
   }
 
   const paymentId = extractPaymentId(req);
@@ -122,16 +118,19 @@ export default async function handler(req: Request, res: Response) {
       },
     });
 
-    const paymentInfo = await mpRes.json();
+    const paymentInfo: any = await mpRes.json().catch(() => ({}));
 
     if (!mpRes.ok) {
-      logger.error('Failed to query Mercado Pago payment API', { status: mpRes.status, paymentId, paymentInfo });
-      return res.status(200).json({ received: true, error: 'mp_fetch_failed' });
+      logger.error('Failed to query Mercado Pago payment API', { status: mpRes.status, paymentId });
+      // Pagamento inexistente (teste do painel): encerra. Outra falha: pede para o Mercado Pago avisar de novo.
+      if (mpRes.status === 404 || mpRes.status === 400) return res.status(200).json({ received: true, error: 'mp_fetch_failed' });
+      return res.status(503).json({ error: 'mp_fetch_failed' });
     }
 
     // 2. Check payment status
     if (paymentInfo.status !== 'approved') {
       logger.info('Mercado Pago payment not approved yet', { paymentId, status: paymentInfo.status });
+      if (paymentInfo.external_reference) await noteProviderStatus(String(paymentInfo.external_reference), String(paymentId), String(paymentInfo.status));
       return res.status(200).json({ received: true, status: paymentInfo.status });
     }
 
@@ -152,87 +151,9 @@ export default async function handler(req: Request, res: Response) {
       return res.status(200).json({ received: true, special: true, credited: false, result });
     }
 
-    // 4. Load internal order from Firestore (Reconciliation requirement)
-    const orderDoc = await firestore.collection('payment_orders').doc(orderId).get();
-    if (!orderDoc.exists) {
-      logger.error('Mercado Pago reconciliation failed: internal order record not found in Firestore', { orderId, paymentId });
-      return res.status(400).json({ error: 'Pedido interno não encontrado no portal.' });
-    }
-
-    const orderData = orderDoc.data() as PaymentOrder;
-
-    // 5. Verify UID
-    const targetUid = orderData.uid;
-    if (!targetUid) {
-      logger.error('Order missing UID', { orderId });
-      return res.status(400).json({ error: 'Pedido sem usuário associado.' });
-    }
-
-    // 6. Verify Currency (Must be BRL)
-    if (paymentInfo.currency_id !== 'BRL' || orderData.currency !== 'BRL') {
-      logger.error('Currency mismatch during payment reconciliation', {
-        expected: 'BRL',
-        received: paymentInfo.currency_id,
-        orderCurrency: orderData.currency,
-      });
-      return res.status(400).json({ error: 'Moeda não aceita.' });
-    }
-
-    // 7. Verify Amount (Transaction amount must match expected amount)
-    const transactionAmount = Number(paymentInfo.transaction_amount);
-    const expectedAmount = Number(orderData.expectedAmount);
-    if (Math.abs(transactionAmount - expectedAmount) > 0.01) {
-      logger.error('Amount mismatch during payment reconciliation', {
-        orderId,
-        paymentId,
-        expectedAmount,
-        transactionAmount,
-      });
-      return res.status(400).json({ error: 'Valor pago diverge do valor esperado do plano.' });
-    }
-
-    // 8. Verify Credits
-    const creditsToGrant = orderData.expectedCredits;
-    if (!creditsToGrant || creditsToGrant <= 0) {
-      logger.error('Order credits quantity invalid', { orderId, creditsToGrant });
-      return res.status(400).json({ error: 'Quantidade de créditos do pedido inválida.' });
-    }
-
-    // 9. Check if order was already credited (Idempotent check)
-    if (orderData.status === 'credited') {
-      logger.info('Order was already credited, idempotent return', { orderId, paymentId });
-      return res.status(200).json({ received: true, alreadyCredited: true });
-    }
-
-    // 10. Credit user account transactionally
-    const creditResult = await addPurchaseCredits({
-      uid: targetUid,
-      amount: creditsToGrant,
-      paymentId: String(paymentId),
-      planId: orderData.planId,
-    });
-
-    // 11. Mark internal order as credited
-    await firestore.collection('payment_orders').doc(orderId).set({
-      status: 'credited',
-      providerPaymentId: String(paymentId),
-      creditedAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    }, { merge: true });
-
-    logger.security('Payment reconciled and credited successfully', {
-      orderId,
-      paymentId,
-      uid: targetUid,
-      creditsGranted: creditsToGrant,
-      newBalance: creditResult.newBalance,
-    });
-
-    return res.status(200).json({
-      received: true,
-      credited: true,
-      newBalance: creditResult.newBalance,
-    });
+    // 4. Confere pedido, moeda e valor e credita uma única vez
+    const settled = await settleCreditOrder(String(orderId), String(paymentId), paymentInfo);
+    return res.status(settled.http).json(settled.body);
   } catch (err: any) {
     logger.error('Error processing Mercado Pago webhook', err);
     return res.status(500).json({ error: 'Erro interno ao processar webhook.' });

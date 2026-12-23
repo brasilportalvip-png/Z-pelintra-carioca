@@ -15,10 +15,8 @@ import {
   ArrowLeft,
   Gift,
 } from 'lucide-react';
-import {
-  ORACLE_QUESTION_COST,
-  INSUFFICIENT_CREDITS_MESSAGE,
-} from '../config/pricing';
+import { ReadingViewer } from '../components/ReadingViewer';
+import { ORACLE_QUESTION_COST } from '../config/pricing';
 import { AI_TRANSPARENCY_NOTICE, ZE_IMAGES, type ZeEmotionKey } from '../data/zePelintra.js';
 
 function generateClientUUID(): string {
@@ -34,6 +32,9 @@ interface ChatMessage {
   text: string;
 }
 
+/** Conversa guardada enquanto o site está aberto: ir em Créditos e voltar não apaga nada. */
+let savedChat: { uid: string; messages: ChatMessage[] } | null = null;
+
 const EMOTION_LABELS: Record<ZeEmotionKey, string> = {
   sorrindo: 'Na boa, pronto pro papo',
   pensativo: 'Lendo a tua verdade...',
@@ -46,7 +47,7 @@ export const Chat: React.FC = () => {
   const { openAgradoModal, summonEmotionPopup } = useZePresence();
   const navigate = useNavigate();
 
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>(() => (savedChat && savedChat.uid === user?.uid ? savedChat.messages : []));
   const [inputText, setInputText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -59,6 +60,10 @@ export const Chat: React.FC = () => {
   const replyCountRef = useRef(0);
 
   const CREDIT_COST = ORACLE_QUESTION_COST; // 5 créditos
+
+  useEffect(() => {
+    if (user) savedChat = { uid: user.uid, messages };
+  }, [messages, user]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -75,12 +80,7 @@ export const Chat: React.FC = () => {
       return;
     }
 
-    if (user.credits < CREDIT_COST) {
-      setErrorMsg(INSUFFICIENT_CREDITS_MESSAGE);
-      setZeEmotion('brinde');
-      return;
-    }
-
+    // Saudação e dúvida são de graça: quem decide se cobra é o servidor.
     const userText = inputText.trim();
     setInputText('');
     setErrorMsg('');
@@ -121,6 +121,7 @@ export const Chat: React.FC = () => {
       }));
 
       if (!res.ok) {
+        if (typeof data.newCreditsBalance === 'number') setUserCredits(data.newCreditsBalance);
         if (data.code !== 'OPERATION_IN_PROGRESS') {
           currentChatIdempotencyKeyRef.current = generateClientUUID();
         }
@@ -157,17 +158,20 @@ export const Chat: React.FC = () => {
         }, 3000);
       }
 
-      addHistoryItem({
-        id: `h_${Date.now()}`,
+      if (data.readingId) addHistoryItem({
+        id: data.readingId || `h_${Date.now()}`,
         userId: user.uid,
         type: 'chat',
-        title: 'Consulta com Zé Pelintra Carioca',
+        title: 'Conversa no chat',
+        question: userText,
         date: new Date().toISOString(),
         content: data.reply,
         creditsUsed: data.creditsCost !== undefined ? data.creditsCost : CREDIT_COST,
       });
     } catch (err: any) {
       setErrorMsg(err.message || 'Não foi possível concluir esta consulta agora. Tente novamente.');
+      // A pergunta volta para a caixa; se ficasse também na conversa, apareceria duas vezes.
+      setMessages(messages);
       setInputText(userText);
       setZeEmotion('sorrindo');
     } finally {
@@ -181,6 +185,7 @@ export const Chat: React.FC = () => {
   };
   const handleLogout = () => {
     setMessages([]);
+    savedChat = null;
     logout();
     navigate('/');
   };
@@ -329,7 +334,7 @@ export const Chat: React.FC = () => {
                   }`}
                   style={{ whiteSpace: 'pre-line' }}
                 >
-                  {m.text}
+                  {m.role === 'model' ? <ReadingViewer content={m.text} compact /> : m.text}
                 </div>
               </motion.div>
             ))}
@@ -363,18 +368,19 @@ export const Chat: React.FC = () => {
                 placeholder={
                   user.credits >= CREDIT_COST
                     ? 'Fala reto pro Seu Zé...'
-                    : 'Sem créditos. Faça uma recarga para consultar.'
+                    : 'Faltam créditos para consultar (dúvidas são grátis)'
                 }
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
-                disabled={isTyping || user.credits < CREDIT_COST}
-                className="min-h-[48px] flex-1 rounded-xl border border-[#D4AF37]/55 bg-black/90 px-4 py-3 text-sm text-white placeholder-gray-400 outline-none focus:border-[#F5D67A] focus:ring-1 focus:ring-[#D4AF37] disabled:opacity-60"
+                maxLength={2000}
+                disabled={isTyping}
+                className="min-h-[48px] min-w-0 flex-1 rounded-xl border border-[#D4AF37]/55 bg-black/90 px-4 py-3 text-sm text-white placeholder-gray-400 outline-none focus:border-[#F5D67A] focus:ring-1 focus:ring-[#D4AF37] disabled:opacity-60"
               />
 
               <button
                 id="btn_send_chat"
                 type="submit"
-                disabled={isTyping || !inputText.trim() || user.credits < CREDIT_COST}
+                disabled={isTyping || !inputText.trim()}
                 className="flex min-h-[48px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-red-800 to-red-600 px-5 py-3 text-sm font-bold text-white shadow-[0_0_20px_rgba(220,38,38,0.45)] transition-all hover:brightness-110 disabled:opacity-40 cursor-pointer"
               >
                 <Send className="h-4 w-4" />

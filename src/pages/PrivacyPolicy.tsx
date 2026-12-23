@@ -48,7 +48,7 @@ export const PrivacyPolicy: React.FC = () => {
         method: 'POST',
         body: JSON.stringify({ confirmation: 'QUERO_EXCLUIR_MINHA_CONTA' }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Erro ao excluir conta.');
       setShowDeleteModal(false);
       await logout();

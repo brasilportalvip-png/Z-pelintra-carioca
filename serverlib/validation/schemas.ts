@@ -90,6 +90,12 @@ export const BlockUserSchema = z.object({
   reason: z.string().min(2).max(255),
 });
 
+export const DiaryEntrySchema = z.object({
+  title: z.string().trim().min(1, 'Título obrigatório').max(200),
+  content: z.string().trim().min(1, 'Relato obrigatório').max(10000),
+  category: z.enum(['sonho', 'sinal', 'intuicao', 'acontecimento']),
+});
+
 export const DeleteAccountSchema = z.object({
   confirmation: z.literal('QUERO_EXCLUIR_MINHA_CONTA'),
 });

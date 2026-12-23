@@ -4,22 +4,23 @@ import { getTemporalContext, resolveTemporalReferenceInText } from './temporalEn
 const BUSINESS_KEYWORDS = [
   'sociedade', 'sócio', 'socia', 'empresa', 'negócio', 'negocio', 'abrir empresa',
   'contrato', 'parceria', 'investimento', 'capital', 'lucro', 'vender', 'compra',
-  'loja', 'comércio', 'projeto', 'faturamento'
+  'comprar', 'investir', 'sócios', 'sócias', 'loja', 'comércio', 'projeto', 'faturamento'
 ];
 
 const CAREER_KEYWORDS = [
-  'emprego', 'trabalho', 'trabalhar', 'entrevista', 'currículo', 'curriculo',
+  'emprego', 'trabalho', 'trabalhar', 'trabalha', 'entrevista', 'currículo', 'curriculo',
   'vaga', 'promoção', 'promocao', 'concurso', 'chefe', 'demissão', 'demissao',
   'salário', 'salario', 'carreira', 'processo seletivo'
 ];
 
 const FAMILY_KEYWORDS = [
   'irmão', 'irmao', 'irmã', 'irma', 'mãe', 'mae', 'pai', 'filho', 'filha',
-  'sobrinho', 'sobrinha', 'primo', 'prima', 'tio', 'tia', 'avô', 'avo', 'família', 'familia'
+  'irmãos', 'irmãs', 'pais', 'neto', 'neta', 'sogro', 'sogra', 'cunhado', 'cunhada',
+  'sobrinho', 'sobrinha', 'primo', 'prima', 'tio', 'tia', 'avô', 'avó', 'avos', 'família'
 ];
 
 const ROMANCE_KEYWORDS = [
-  'amor', 'ama', 'gosta de mim', 'sente por mim', 'ex', 'namorado', 'namorada',
+  'amor', 'ama', 'amar', 'amo', 'gosta de mim', 'relacionamento', 'namoro', 'namorar', 'casar', 'casal', 'noivo', 'noiva', 'traindo', 'traiu', 'meu homem', 'minha mulher', 'volta para mim', 'sente por mim', 'ex', 'namorado', 'namorada',
   'marido', 'esposa', 'casamento', 'ficante', 'paixão', 'paixao', 'traição',
   'traicao', 'trai', 'voltar', 'volta pra mim', 'reconciliação', 'reconciliacao',
   'ciúmes', 'ciumes', 'rival', 'amante', 'saudade dele', 'saudade dela',
@@ -28,23 +29,30 @@ const ROMANCE_KEYWORDS = [
 
 const DATE_REGEX = /\b(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})\b/;
 
+const plain = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
+/**
+ * Palavra inteira, não pedaço: "pai" não pode achar "paixão", nem "ex" achar "Exu",
+ * nem "ama" achar "chama". Palavras longas aceitam final diferente (negócio/negócios).
+ */
+export function mentions(text: string, ...words: string[]): boolean {
+  const haystack = ` ${plain(text)} `;
+  return words.some((w) => {
+    const word = plain(w);
+    return haystack.includes(` ${word} `) || haystack.includes(` ${word}s `) || (word.length >= 6 && haystack.includes(` ${word}`));
+  });
+}
+
 export function extractParticipants(text: string): Participant[] {
   const participants: Participant[] = [];
-  const lower = text.toLowerCase();
 
   // Check for family markers
   let familyRole: ParticipantRole | null = null;
-  if (lower.includes('irmão') || lower.includes('irmao') || lower.includes('irmã') || lower.includes('irma')) {
-    familyRole = 'familiar';
-  } else if (lower.includes('mãe') || lower.includes('mae') || lower.includes('pai')) {
-    familyRole = 'familiar';
-  } else if (lower.includes('filho') || lower.includes('filha')) {
-    familyRole = 'familiar';
-  }
+  if (mentions(text, ...FAMILY_KEYWORDS)) familyRole = 'familiar';
 
   // Check for business partner markers
-  const isBusinessContext = BUSINESS_KEYWORDS.some((k) => lower.includes(k));
-  const isRomanticContext = ROMANCE_KEYWORDS.some((k) => lower.includes(k));
+  const isBusinessContext = mentions(text, ...BUSINESS_KEYWORDS);
+  const isRomanticContext = mentions(text, ...ROMANCE_KEYWORDS);
 
   // Extract name patterns like "com Flavio Roberto Ortiz Costa", "sociedade com Carlos", "Maria vai", "João Rogério Braga"
   const namePatterns = [
@@ -74,10 +82,10 @@ export function extractParticipants(text: string): Participant[] {
     } else if (isBusinessContext) {
       role = 'socio';
     } else if (isRomanticContext) {
-      role = lower.includes('ex') ? 'ex' : 'parceiro_amoroso';
-    } else if (lower.includes('chefe')) {
+      role = mentions(text, 'ex') ? 'ex' : 'parceiro_amoroso';
+    } else if (mentions(text, 'chefe')) {
       role = 'chefe';
-    } else if (lower.includes('amigo') || lower.includes('amiga')) {
+    } else if (mentions(text, 'amigo') || mentions(text, 'amiga')) {
       role = 'amigo';
     }
 
@@ -112,16 +120,15 @@ export function classifyIntent(
   userTimezone: string = 'America/Sao_Paulo'
 ): IntentAnalysis {
   const text = (question || '').trim();
-  const lower = text.toLowerCase();
   const temporal = getTemporalContext(userTimezone);
   const temporalRef = resolveTemporalReferenceInText(text, temporal);
   const participants = extractParticipants(text);
 
   // 1. Check Business & Partnership
-  const hasBusinessKeyword = BUSINESS_KEYWORDS.some((k) => lower.includes(k));
+  const hasBusinessKeyword = mentions(text, ...BUSINESS_KEYWORDS);
   if (hasBusinessKeyword) {
     return {
-      primaryCategory: lower.includes('sociedade') ? 'sociedade' : 'negocios',
+      primaryCategory: mentions(text, 'sociedade') ? 'sociedade' : 'negocios',
       isRomantic: false,
       isBusinessOrCareer: true,
       participants,
@@ -137,9 +144,9 @@ export function classifyIntent(
   }
 
   // 2. Check Career & Employment
-  const hasCareerKeyword = CAREER_KEYWORDS.some((k) => lower.includes(k));
+  const hasCareerKeyword = mentions(text, ...CAREER_KEYWORDS);
   if (hasCareerKeyword) {
-    const isFamilyCareer = FAMILY_KEYWORDS.some((k) => lower.includes(k));
+    const isFamilyCareer = mentions(text, ...FAMILY_KEYWORDS);
     return {
       primaryCategory: isFamilyCareer ? 'familia' : 'emprego',
       isRomantic: false,
@@ -159,7 +166,7 @@ export function classifyIntent(
   }
 
   // 3. Check Family (non-romantic)
-  const hasFamilyKeyword = FAMILY_KEYWORDS.some((k) => lower.includes(k));
+  const hasFamilyKeyword = mentions(text, ...FAMILY_KEYWORDS);
   if (hasFamilyKeyword) {
     return {
       primaryCategory: 'familia',
@@ -178,12 +185,12 @@ export function classifyIntent(
   }
 
   // 4. Check Romance & Relationship ONLY after strictly ruling out business/career/family
-  const hasRomanceKeyword = ROMANCE_KEYWORDS.some((k) => lower.includes(k));
+  const hasRomanceKeyword = mentions(text, ...ROMANCE_KEYWORDS);
   if (hasRomanceKeyword) {
     let cat: IntentCategory = 'amor';
-    if (lower.includes('reconcilia') || lower.includes('voltar') || lower.includes('volta')) {
+    if (mentions(text, 'reconciliação', 'reconciliar', 'voltar', 'volta', 'reatar')) {
       cat = 'reconciliacao';
-    } else if (lower.includes('relacionamento') || lower.includes('casamento')) {
+    } else if (mentions(text, 'relacionamento') || mentions(text, 'casamento')) {
       cat = 'relacionamento';
     }
 
@@ -205,9 +212,9 @@ export function classifyIntent(
 
   // 5. Spirituality, Protection, Decision, General
   let category: IntentCategory = 'decisao';
-  if (lower.includes('proteção') || lower.includes('protecao') || lower.includes('inveja') || lower.includes('energia')) {
+  if (mentions(text, 'proteção') || mentions(text, 'protecao') || mentions(text, 'inveja') || mentions(text, 'energia')) {
     category = 'protecao';
-  } else if (lower.includes('espiritual') || lower.includes('guia') || lower.includes('orixá') || lower.includes('pombagira')) {
+  } else if (mentions(text, 'espiritual') || mentions(text, 'guia') || mentions(text, 'orixá') || mentions(text, 'pombagira')) {
     category = 'espiritualidade';
   }
 

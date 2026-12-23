@@ -59,8 +59,12 @@ export const PomboGiras: React.FC = () => {
         })
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({
+        code: 'OPERATION_IN_PROGRESS',
+        error: 'O servidor não respondeu agora. Espere um minuto e tente de novo.',
+      }));
       if (!res.ok) {
+        if (typeof data.newCreditsBalance === 'number') setUserCredits(data.newCreditsBalance);
         if (data.code !== 'OPERATION_IN_PROGRESS') {
           idempotencyKeyRef.current = generateClientUUID();
         }
@@ -81,7 +85,7 @@ export const PomboGiras: React.FC = () => {
 
       const title = `Conselho de ${selectedPG.name}`;
       addHistoryItem({
-        id: `pg_${Date.now()}`,
+        id: data.readingId || `pg_${Date.now()}`,
         userId: user.uid,
         type: 'pombo_gira_advice',
         title,

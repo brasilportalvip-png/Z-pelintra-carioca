@@ -29,7 +29,7 @@ describe('Cabala & Astrologia Deterministic Oracles (Requisitos 29, 30, 31)', ()
     expect(astro1.modality).toBe('Cardinal');
     expect(astro1.lunarPhase).toBeDefined();
     expect(astro1.planetaryHourRuler).toBeDefined();
-    expect(astro1.methodVersion).toBe('Astrologia-Horaria-Calc-v1');
+    expect(astro1.methodVersion).toBe('Astrologia-Horaria-Calc-v2');
   });
 
   it('diferentes datas devem gerar signos e cálculos consistentes', () => {

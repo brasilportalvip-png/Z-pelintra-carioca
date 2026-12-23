@@ -1,4 +1,5 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useApp } from '../contexts/AppContext';
 import { Coins, ShieldCheck, Check, RefreshCw, Gift, ExternalLink } from 'lucide-react';
 import { CreditPlan } from '../types/spiritual';
@@ -16,8 +17,62 @@ export const CreditsStore: React.FC = () => {
   const { user, apiFetch, setUserCredits } = useApp();
   const [isProcessing, setIsProcessing] = useState(false);
   const [processingPlanId, setProcessingPlanId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; message: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ type: 'error' | 'success' | 'info'; message: string } | null>(null);
   const paymentIdempotencyRef = useRef<Record<string, string>>({});
+  const [searchParams, setSearchParams] = useSearchParams();
+  const returnedOrder = searchParams.get('orderId');
+  const returnedStatus = searchParams.get('status');
+
+  // Voltou do Mercado Pago: confere o pedido até os créditos entrarem (o Pix pode levar alguns minutos).
+  useEffect(() => {
+    if (!returnedOrder) return;
+    let stop = false;
+    let timer: number | undefined;
+    let tries = 0;
+    setFeedback({ type: 'info', message: 'Conferindo seu pagamento no Mercado Pago...' });
+    const check = async () => {
+      try {
+        const res = await apiFetch('/api/create-payment', { method: 'POST', body: JSON.stringify({ action: 'check_order', orderId: returnedOrder }) });
+        const data = await res.json().catch(() => ({}));
+        if (stop) return;
+        if (res.ok && data.credited) {
+          setUserCredits(data.newCreditsBalance);
+          setFeedback({ type: 'success', message: `Pagamento aprovado! Seus ${data.credits} créditos já estão na conta.` });
+          setSearchParams({}, { replace: true });
+          return;
+        }
+        if (res.status === 404 || res.status === 400) {
+          setFeedback({ type: 'error', message: data.error || 'Pedido não encontrado.' });
+          return;
+        }
+        if (['rejected', 'cancelled'].includes(data.providerStatus) || (returnedStatus === 'failure' && data.providerStatus !== 'in_process')) {
+          setFeedback({ type: 'error', message: 'O Mercado Pago não concluiu este pagamento. Nada foi cobrado aqui. Você pode tentar de novo com Pix ou outro cartão.' });
+          return;
+        }
+      } catch {
+        // sem internet por um instante: tenta de novo
+      }
+      if (stop) return;
+      if (++tries < 36) {
+        setFeedback({ type: 'info', message: 'Pagamento em confirmação. Assim que o Mercado Pago aprovar, os créditos entram sozinhos. Pode deixar esta página aberta.' });
+        timer = window.setTimeout(check, 5000);
+      } else {
+        setFeedback({ type: 'info', message: 'O Mercado Pago ainda não confirmou. Os créditos entram sozinhos quando confirmar. Se demorar, fale com o suporte.' });
+      }
+    };
+    void check();
+    return () => { stop = true; window.clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [returnedOrder]);
+
+  // Voltou pelo botão do navegador: a página fica guardada como estava, com o botão travado.
+  useEffect(() => {
+    const release = (e: PageTransitionEvent) => {
+      if (e.persisted) { setIsProcessing(false); setProcessingPlanId(null); }
+    };
+    window.addEventListener('pageshow', release);
+    return () => window.removeEventListener('pageshow', release);
+  }, []);
 
   const plans: CreditPlan[] = [
     {
@@ -63,7 +118,7 @@ export const CreditsStore: React.FC = () => {
         }),
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({ error: 'O servidor não respondeu agora. Tente de novo em um minuto.' }));
 
       if (!response.ok) {
         throw new Error(data.error || 'Falha ao iniciar pagamento.');
@@ -119,9 +174,12 @@ export const CreditsStore: React.FC = () => {
 
         {feedback && (
           <div
-            className={`mx-auto mt-4 max-w-md rounded-xl p-3 text-xs ${
+            role="status"
+            className={`mx-auto mt-4 max-w-md rounded-xl p-3 text-sm ${
               feedback.type === 'error'
                 ? 'border border-red-800 bg-red-950/60 text-red-200'
+                : feedback.type === 'info'
+                ? 'border border-amber-700 bg-amber-950/60 text-amber-100'
                 : 'border border-green-800 bg-green-950/60 text-green-200'
             }`}
           >
@@ -163,7 +221,7 @@ export const CreditsStore: React.FC = () => {
                     {plan.credits} créditos
                   </span>
                   <span className="block font-mono text-[9px] text-gray-400">
-                    Aproximadamente R$ {(plan.price / plan.credits).toFixed(2)} por crédito
+                    Aproximadamente R$ {(plan.price / plan.credits).toFixed(2).replace('.', ',')} por crédito
                   </span>
                 </div>
               </div>
@@ -241,7 +299,7 @@ export const CreditsStore: React.FC = () => {
           </h5>
           <p className="mt-0.5 text-[11px] text-gray-400">
             O pagamento será finalizado fora do app, no ambiente seguro do Mercado Pago.
-            Após aprovação, os créditos precisam ser liberados pela confirmação do pagamento no backend/webhook.
+            Depois de aprovado, os créditos entram sozinhos na sua conta. No Pix, pode levar alguns minutos.
           </p>
         </div>
       </div>

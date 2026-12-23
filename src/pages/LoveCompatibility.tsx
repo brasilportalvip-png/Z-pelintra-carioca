@@ -83,6 +83,7 @@ export const LoveCompatibility: React.FC = () => {
         error: 'O servidor não respondeu agora. Espere um minuto e tente de novo.',
       }));
       if (!res.ok) {
+        if (typeof data.newCreditsBalance === 'number') setUserCredits(data.newCreditsBalance);
         if (data.code !== 'OPERATION_IN_PROGRESS') {
           idempotencyKeyRef.current = generateClientUUID();
         }

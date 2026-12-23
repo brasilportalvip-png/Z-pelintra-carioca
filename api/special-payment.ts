@@ -7,6 +7,7 @@ import { logger } from '../serverlib/services/logger.js';
 import { checkRateLimit } from '../serverlib/services/rateLimiter.js';
 import { getSpecialPlan } from '../serverlib/specialPlans.js';
 import { SPECIAL_ORDERS } from '../serverlib/services/specialPlanService.js';
+import { siteUrl as getSiteUrl } from '../serverlib/services/paymentService.js';
 
 /**
  * Plano Especial (jogo de tarot com o Cigano): mesmo processo dos Planos Prata/Ouro/Diamante
@@ -40,7 +41,7 @@ export default async function handler(req: Request, res: Response) {
   }
 
   const accessToken = process.env.MERCADO_PAGO_ACCESS_TOKEN;
-  const siteUrl = process.env.PUBLIC_SITE_URL || process.env.APP_BASE_URL || 'http://localhost:3000';
+  const siteUrl = getSiteUrl();
   const isTestEnv = process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST);
   const isProduction = process.env.VERCEL_ENV === 'production' || process.env.NODE_ENV === 'production';
   const back = (st: string) => `${siteUrl}/?especial=${orderId}&pagamento=${st}`;

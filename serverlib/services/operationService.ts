@@ -1,4 +1,5 @@
 import { firestore } from '../_firebaseAdmin.js';
+import { refundCredits } from './creditService.js';
 import { logger } from './logger.js';
 
 export interface OracleOperationRecord {
@@ -24,6 +25,24 @@ export type AcquireResult =
   | { status: 'completed'; operation: OracleOperationRecord }
   | { status: 'processing'; operation: OracleOperationRecord }
   | { status: 'failed'; operation: OracleOperationRecord };
+
+/** A Vercel encerra a função em 60s: depois disso, "processando" quer dizer que caiu. */
+export const STUCK_AFTER_MS = 90_000;
+
+/** Consulta que caiu no meio: devolve o que foi cobrado e libera a pessoa para tentar de novo. */
+export async function recoverStuckOperation(uid: string, idempotencyKey: string): Promise<boolean> {
+  if (!firestore) return false;
+  const opId = `${uid}_${idempotencyKey}`;
+  const op = (await firestore.collection('oracle_operations').doc(opId).get()).data?.() as OracleOperationRecord | undefined;
+  if (op?.status !== 'processing' || !(Date.now() - Date.parse(op.updatedAt) > STUCK_AFTER_MS)) return false;
+  const debit = (await firestore.collection('credit_operations').doc(opId).get()).data?.();
+  if (debit?.ledgerId && debit.amount > 0) {
+    await refundCredits({ uid, amount: debit.amount, referenceId: debit.ledgerId, reason: 'Consulta interrompida — créditos devolvidos' });
+  }
+  await failOperation(uid, idempotencyKey, 'INTERRUPTED', debit?.ledgerId);
+  logger.warn('Recovered stuck oracle operation', { uid, opId, refunded: Boolean(debit?.ledgerId) });
+  return true;
+}
 
 /**
  * Acquire operation lock atomically BEFORE debiting, drawing oracle cards, or calling Gemini.
@@ -78,6 +97,8 @@ if (isTestEnv && testOperationsStore.has(opId)) {
   }
 
   const opRef = firestore.collection('oracle_operations').doc(opId);
+
+  await recoverStuckOperation(uid, idempotencyKey);
 
   try {
     return await firestore.runTransaction(async (transaction: any) => {

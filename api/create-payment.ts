@@ -5,6 +5,8 @@ import { CreatePaymentRequestSchema } from '../serverlib/validation/schemas.js';
 import { firestore } from '../serverlib/_firebaseAdmin.js';
 import { logger } from '../serverlib/services/logger.js';
 import { checkRateLimit } from '../serverlib/services/rateLimiter.js';
+import { getUserCredits } from '../serverlib/services/creditService.js';
+import { reconcileOrder, siteUrl as getSiteUrl } from '../serverlib/services/paymentService.js';
 import type { PaymentOrder } from '../src/types/spiritual.js';
 
 export const SERVER_PLANS: Record<string, { id: string; name: string; price: number; credits: number }> = {
@@ -12,6 +14,33 @@ export const SERVER_PLANS: Record<string, { id: string; name: string; price: num
   ouro: { id: 'ouro', name: 'Plano Ouro — 65 Créditos', price: 100, credits: 65 },
   diamante: { id: 'diamante', name: 'Plano Diamante — 110 Créditos', price: 150, credits: 110 },
 };
+
+/** Volta do Mercado Pago: confere se o pedido da própria pessoa já foi pago e libera os créditos. */
+async function checkOrder(uid: string, orderId: string, res: Response) {
+  if (!/^ord_[a-f0-9-]{36}$/.test(orderId)) return res.status(400).json({ error: 'Pedido inválido.' });
+  if (!firestore) return res.status(503).json({ error: 'Banco de dados indisponível.' });
+  const ref = firestore.collection('payment_orders').doc(orderId);
+  let order = (await ref.get()).data() as PaymentOrder | undefined;
+  if (!order || order.uid !== uid) return res.status(404).json({ error: 'Pedido não encontrado.' });
+
+  let providerStatus: string | undefined;
+  if (order.status !== 'credited') {
+    try {
+      providerStatus = (await reconcileOrder(orderId)).status;
+    } catch (err) {
+      logger.warn('Could not check order at Mercado Pago', { orderId, error: String(err) });
+    }
+    order = (await ref.get()).data() as PaymentOrder;
+  }
+  const credited = order.status === 'credited';
+  return res.status(200).json({
+    orderId,
+    credited,
+    providerStatus: providerStatus || (order as any).providerStatus || 'pending',
+    credits: order.expectedCredits,
+    ...(credited ? { newCreditsBalance: await getUserCredits(uid) } : {}),
+  });
+}
 
 export default async function handler(req: Request, res: Response) {
   if (req.method !== 'POST') {
@@ -23,6 +52,12 @@ export default async function handler(req: Request, res: Response) {
   if (!isAuthed) return;
 
   const user = authReq.user!;
+
+  if (req.body?.action === 'check_order') {
+    const checks = await checkRateLimit(`paycheck_${user.uid}`, 30, 60000);
+    if (!checks.allowed) return res.status(429).json({ error: 'Aguarde um minuto e confira de novo.', code: 'RATE_LIMIT_EXCEEDED' });
+    return checkOrder(user.uid, String(req.body?.orderId || ''), res);
+  }
 
   // Distributed Rate Limiting: 10 payment intents per minute per user
   const rateLimit = await checkRateLimit(`pay_${user.uid}`, 10, 60000);
@@ -66,8 +101,9 @@ export default async function handler(req: Request, res: Response) {
         .limit(1)
         .get();
 
-      if (!existingSnap.empty) {
-        const existingOrder = existingSnap.docs[0].data() as PaymentOrder;
+      const existingOrder = existingSnap.empty ? null : (existingSnap.docs[0].data() as PaymentOrder);
+      // Só reaproveita pedido ainda aberto e com link: pagar de novo um pedido já creditado não daria créditos.
+      if (existingOrder && existingOrder.status === 'pending' && existingOrder.initPoint) {
         logger.info('Returning existing payment order due to idempotencyKey', { idempotencyKey, orderId: existingOrder.orderId });
         return res.status(200).json({
           orderId: existingOrder.orderId,
@@ -113,7 +149,7 @@ export default async function handler(req: Request, res: Response) {
   }
 
   const accessToken = process.env.MERCADO_PAGO_ACCESS_TOKEN;
-  const siteUrl = process.env.PUBLIC_SITE_URL || process.env.APP_BASE_URL || 'http://localhost:3000';
+  const siteUrl = getSiteUrl();
   const isTestEnv = process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST);
   const isProduction = process.env.VERCEL_ENV === 'production' || process.env.NODE_ENV === 'production';
 

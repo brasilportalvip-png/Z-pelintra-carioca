@@ -1,11 +1,14 @@
 import React from 'react';
-import { LogOut, Coins, Crown, Mail, Phone, Calendar, Gift, ExternalLink, Bell, BellOff } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { formatBirthDate } from '../utils/readingText';
+import { LogOut, Coins, Crown, Mail, Phone, Calendar, Gift, ExternalLink, Bell, BellOff, History } from 'lucide-react';
 import { useApp } from '../contexts/AppContext';
 import { useZePresence } from './ZeInteractivePresence.js';
 import { ZE_IMAGES, LIVEPIX_URL } from '../data/zePelintra';
 
 export const UserPanel: React.FC = () => {
   const { user, logout } = useApp();
+  const navigate = useNavigate();
   const { popupsDisabled, setPopupsDisabled } = useZePresence();
 
   if (!user) return null;
@@ -70,7 +73,7 @@ export const UserPanel: React.FC = () => {
           {user.birthDate && (
             <p className="flex items-center gap-2 text-gray-200 tabular-nums">
               <Calendar className="w-4 h-4 shrink-0 text-red-400" />
-              {user.birthDate} {user.birthTime ? `(${user.birthTime})` : ''}
+              {formatBirthDate(user.birthDate)} {user.birthTime ? `(${user.birthTime})` : ''}
             </p>
           )}
         </div>
@@ -111,10 +114,19 @@ export const UserPanel: React.FC = () => {
         <ExternalLink className="w-3.5 h-3.5" />
       </a>
 
+      <button
+        type="button"
+        onClick={() => navigate('/readings?historico=1')}
+        className="mt-2.5 w-full flex items-center justify-center gap-2 bg-black/70 hover:bg-zinc-900 text-[#F5D67A] font-bold py-3 rounded-xl border border-[#D4AF37]/40 text-xs transition-all cursor-pointer"
+      >
+        <History className="w-4 h-4" />
+        <span>Minhas consultas</span>
+      </button>
+
       {user.role === 'admin' && (
         <button
           type="button"
-          onClick={() => (window.location.href = '/admin')}
+          onClick={() => navigate('/admin')}
           className="mt-3 w-full flex items-center justify-center gap-2 bg-zinc-800 hover:bg-zinc-700 text-[#F5D67A] font-bold py-3 rounded-xl border border-[#D4AF37]/40 text-xs transition-all cursor-pointer"
         >
           Painel Administrativo

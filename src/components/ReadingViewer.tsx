@@ -1,74 +1,44 @@
 import React from 'react';
+import { parseReading, type TextPart } from '../utils/readingText';
 
 interface ReadingViewerProps {
   content: string;
   className?: string;
+  /** Usado no balão do chat, que já define o tamanho da letra. */
+  compact?: boolean;
 }
 
-export const ReadingViewer: React.FC<ReadingViewerProps> = ({ content, className = '' }) => {
-  if (!content) return null;
+const Inline: React.FC<{ parts: TextPart[] }> = ({ parts }) => (
+  <>
+    {parts.map((p, i) =>
+      p.style === 'bold' ? <strong key={i} className="font-bold text-[#F5D67A]">{p.text}</strong> : p.style === 'italic' ? <em key={i}>{p.text}</em> : <React.Fragment key={i}>{p.text}</React.Fragment>
+    )}
+  </>
+);
 
-  // Split by line breaks or block tags
-  const blocks = content
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/p>/gi, '\n\n')
-    .replace(/<\/h[1-6]>/gi, '\n\n')
-    .replace(/<\/div>/gi, '\n')
-    .split(/\n+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-
-  const renderInlineFormatted = (text: string) => {
-    // Strip remaining tags but preserve strong / em semantics safely
-    const cleanText = text
-      .replace(/<h[1-6][^>]*>/gi, '')
-      .replace(/<p[^>]*>/gi, '')
-      .replace(/<div[^>]*>/gi, '')
-      .replace(/<\/?[a-z0-9]+[^>]*>/gi, '');
-
-    return <span>{cleanText}</span>;
-  };
+export const ReadingViewer: React.FC<ReadingViewerProps> = ({ content, className = '', compact = false }) => {
+  const blocks = parseReading(content);
+  if (blocks.length === 0) return null;
+  const body = compact ? '' : 'text-gray-200 font-sans text-sm md:text-base';
 
   return (
-    <div className={`space-y-4 text-sm leading-relaxed text-gray-200 ${className}`}>
+    <div className={`${compact ? 'space-y-2.5' : 'space-y-4'} leading-relaxed ${className}`}>
       {blocks.map((block, idx) => {
-        const isHeading =
-          block.startsWith('<h') ||
-          block.startsWith('###') ||
-          block.startsWith('##') ||
-          block.includes('🃏') ||
-          block.includes('🐚') ||
-          block.includes('📿') ||
-          block.includes('🌕') ||
-          block.includes('📜') ||
-          block.includes('👼') ||
-          block.includes('🔥') ||
-          block.includes('🔢') ||
-          block.includes('🌌') ||
-          block.includes('🌙') ||
-          block.includes('🌹');
-
-        if (isHeading) {
-          const cleanHeading = block
-            .replace(/^#+\s*/, '')
-            .replace(/<[^>]+>/g, '')
-            .trim();
-
+        if (block.kind === 'heading') {
           return (
-            <h4
-              key={idx}
-              className="font-serif text-base font-bold text-[#D4AF37] border-b border-[#D4AF37]/20 pb-1 mt-4 first:mt-0 flex items-center gap-2"
-            >
-              {cleanHeading}
+            <h4 key={idx} className="mt-4 border-b border-[#D4AF37]/20 pb-1 font-serif text-base font-bold text-[#D4AF37] first:mt-0">
+              <Inline parts={block.parts} />
             </h4>
           );
         }
-
-        return (
-          <p key={idx} className="text-gray-300 font-sans text-xs md:text-sm">
-            {renderInlineFormatted(block)}
-          </p>
-        );
+        if (block.kind === 'item') {
+          return (
+            <p key={idx} className={`${body} relative pl-4 before:absolute before:left-0 before:text-[#D4AF37] before:content-['•']`}>
+              <Inline parts={block.parts} />
+            </p>
+          );
+        }
+        return <p key={idx} className={body}><Inline parts={block.parts} /></p>;
       })}
     </div>
   );

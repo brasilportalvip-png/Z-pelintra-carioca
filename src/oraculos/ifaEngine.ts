@@ -26,8 +26,6 @@ export interface IfaResult {
   right: string;
   left: string;
   isMeji: boolean;
-  /** Lugar entre as 256 combinações: 1 a 256, perna direita e depois a esquerda. */
-  position: number;
   /** Quatro linhas do opelê: [perna esquerda, perna direita]. */
   signal: Array<[string, string]>;
 }
@@ -43,7 +41,6 @@ export function ifaOdu(rightIndex: number, leftIndex: number): IfaResult {
     right: right.name,
     left: left.name,
     isMeji,
-    position: rightIndex * 16 + leftIndex + 1,
     signal: right.marks.map((m, i) => [mark(left.marks[i]), mark(m)]),
   };
 }

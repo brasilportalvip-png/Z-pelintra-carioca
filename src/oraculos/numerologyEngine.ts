@@ -86,7 +86,9 @@ export function calculateNumerology(fullName: string, birthDate: string, current
 
   const expressionNumber = reduceToSingleOrMaster(expressionTotal || 1);
   const soulUrgeNumber = reduceToSingleOrMaster(soulUrgeTotal || 1);
-  const karmicLessonNumber = reduceToSingleOrMaster(Math.abs(lifePathNumber - expressionNumber));
+  // Como o livro ensina: lições cármicas são os números de 1 a 9 que faltam no nome.
+  const inName = new Set([...cleanName].map((c) => PYTHAGOREAN_TABLE[c]));
+  const karmicLessons = cleanName ? [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((n) => !inName.has(n)) : [];
   const personalYear = calculatePersonalYear(birthDate, currentYear);
 
   const summaries: Record<number, string> = {
@@ -108,7 +110,7 @@ export function calculateNumerology(fullName: string, birthDate: string, current
     lifePathNumber,
     expressionNumber,
     soulUrgeNumber,
-    karmicLessonNumber,
+    karmicLessons,
     personalYear,
     summary: summaries[lifePathNumber] || summaries[1],
     strengths: [

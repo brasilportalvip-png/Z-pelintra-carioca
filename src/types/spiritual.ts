@@ -95,7 +95,8 @@ export interface NumerologyResult {
   lifePathNumber: number;
   expressionNumber: number;
   soulUrgeNumber: number;
-  karmicLessonNumber?: number;
+  /** Números de 1 a 9 que faltam no nome. */
+  karmicLessons?: number[];
   personalYear?: number;
   summary: string;
   strengths: string[];

@@ -9,7 +9,7 @@ import { ifaOdu } from '../src/oraculos/ifaEngine.js';
 it('os jogos mandam só o que saiu; o sentido vem do livro', () => {
   expect(Object.keys(angelByNumber(24)).sort()).toEqual(['archangel', 'choir', 'degrees', 'name', 'number']);
   expect(Object.keys(daimonByNumber(24)).sort()).toEqual(['balancingAngel', 'name', 'number', 'title']);
-  expect(Object.keys(ifaOdu(0, 1)).sort()).toEqual(['isMeji', 'left', 'name', 'position', 'right', 'signal']);
+  expect(Object.keys(ifaOdu(0, 1)).sort()).toEqual(['isMeji', 'left', 'name', 'right', 'signal']);
 });
 
 it('ficha quebrada no meio pelo PDF chega inteira', async () => {

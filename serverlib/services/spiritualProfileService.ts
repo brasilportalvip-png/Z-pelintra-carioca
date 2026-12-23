@@ -211,7 +211,7 @@ export async function getOrCreateSpiritualProfile(user: UserProfile): Promise<Pe
       lifePath: numerology.lifePathNumber,
       expression: numerology.expressionNumber,
       soulUrge: numerology.soulUrgeNumber,
-      karmicLessons: numerology.karmicLessonNumber ? [numerology.karmicLessonNumber] : [],
+      karmicLessons: numerology.karmicLessons || [],
       personalYear: personalYearCalculated,
       summary: numerology.summary,
     },
@@ -495,6 +495,11 @@ ${rawOracleResult.dados.energy} | Orientação: ${rawOracleResult.dados.advice}
     ? user.birthTime
     : 'Não informada (a ausência da hora é legítima; não estime nem invente horários)';
 
+  // Contas feitas na hora: o perfil gravado pode ser de outro ano ou de antes de uma correção.
+  const natalOk = Boolean(user.fullName && user.birthDate);
+  const num = natalOk ? calculateNumerology(user.fullName, user.birthDate) : null;
+  const cab = natalOk ? calculateCabala(user.birthDate, user.birthTime) : null;
+
   const systemContext = `
 === CONTEXTO ESPIRITUAL PROFUNDO DO CONSULENTE ===
 Nome Completo de Solteiro: ${user.fullName}
@@ -505,8 +510,8 @@ Ciclo Temporal Astral: ${temporal.periodOfDay} | Saudação: ${temporal.greeting
 Intenção Principal Detectada: ${intent.primaryCategory.toUpperCase()} (${intent.summary})
 
 --- PERFIL ESPIRITUAL PERMANENTE (VERSÃO ${permanentProfile.natalProfileVersion}) ---
-- Numerologia: Caminho ${permanentProfile.numerology.lifePath}, Expressão ${permanentProfile.numerology.expression}, Alma ${permanentProfile.numerology.soulUrge}, Ano Pessoal Atual ${permanentProfile.numerology.personalYear}
-- Cabala: Sefira ${permanentProfile.cabala.sephirahName}, Arcanjo ${permanentProfile.cabala.rulingArchangel}, Anjo ${permanentProfile.cabala.guardianAngelName} (${permanentProfile.cabala.guardianAngelChoir})
+- Numerologia: Caminho ${permanentProfile.numerology.lifePath}, Expressão ${permanentProfile.numerology.expression}, Alma ${permanentProfile.numerology.soulUrge}, Ano Pessoal Atual ${num?.personalYear ?? permanentProfile.numerology.personalYear}, Lições cármicas (números que faltam no nome): ${num?.karmicLessons?.join(', ') || 'nenhuma'}
+- Cabala: Sefira ${permanentProfile.cabala.sephirahName}, Arcanjo ${permanentProfile.cabala.rulingArchangel}, Anjo ${cab?.guardianAngel.name ?? permanentProfile.cabala.guardianAngelName} (${cab?.guardianAngel.choir ?? permanentProfile.cabala.guardianAngelChoir})
 - Astrologia: Signo Solar ${permanentProfile.astrology.sunSign} (Elemento ${permanentProfile.astrology.element}), Hora Planetária ${permanentProfile.astrology.planetaryHour || 'Não informada'}, Fase Lunar Natal ${permanentProfile.astrology.natalMoonPhase}
 - Arquétipo da Alma: ${permanentProfile.archetypes.primaryArchetype}
 - Arquétipo Sombra a Vigiar: ${permanentProfile.archetypes.shadowArchetype}

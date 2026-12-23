@@ -6,6 +6,7 @@ import { pickPassages } from '../serverlib/services/bookContextService.js';
 import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPersona.js';
 import { firestore } from '../serverlib/_firebaseAdmin.js';
 import { perguntasLivres } from '../serverlib/services/bookSubjects.js';
+import { calculateNumerology } from '../src/oraculos/numerologyEngine.js';
 import reading from '../api/reading.js';
 import love from '../api/love-compatibility.js';
 import chat from '../api/chat.js';
@@ -41,6 +42,21 @@ beforeEach(async () => {
 afterEach(() => {
   vi.restoreAllMocks();
   cloud.__useCloudForTests(null);
+});
+
+describe('Contas pelo livro', () => {
+  it('lição cármica é o número que falta no nome', () => {
+    expect(calculateNumerology('flavio roberto ortiz costa', '1983-02-02').karmicLessons).toEqual([7]);
+    expect(calculateNumerology('ana lucia laurindo', '1985-02-24').karmicLessons).toEqual([2, 7, 8]);
+  });
+  it('numerologia leva a tabela inteira e a cabala leva a oração ao anjo', () => {
+    const q = (raw: any) => oracleBookQuestions(raw, '').filter((x) => x.wholeSection).map((x) => x.wholeSection!.chapter);
+    expect(q({ numerology: { lifePathNumber: 7 } }).some((c) => c.test('O sentido dos números'))).toBe(true);
+    expect(q({ cabala: { sephirahName: 'Hod', guardianAngel: { number: 1, name: 'Vehuiah' } } }).some((c) => c.test('Mais orações de proteção'))).toBe(true);
+  });
+  it('ritual só o que está no livro', () => {
+    expect(personalidadeZePelintraSuprema()).toContain('nunca um ritual criado por você');
+  });
 });
 
 describe('Todos os oráculos consultam o livro', () => {

@@ -30,7 +30,6 @@ const LoveCompatibility = lazy(() => import('./pages/LoveCompatibility.js').then
 const Diary = lazy(() => import('./pages/Diary.js').then((m) => ({ default: m.Diary })));
 const Library = lazy(() => import('./pages/Library.js').then((m) => ({ default: m.Library })));
 const Dashboard = lazy(() => import('./pages/Dashboard.js').then((m) => ({ default: m.Dashboard })));
-const KnowledgeBrain = lazy(() => import('./pages/KnowledgeBrain.js').then((m) => ({ default: m.KnowledgeBrain })));
 
 const PrivateRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, authReady } = useApp();
@@ -165,7 +164,7 @@ function AppContent() {
               }
             />
 
-            <Route path="/cerebro" element={<AdminRoute><KnowledgeBrain /></AdminRoute>} />
+            <Route path="/cerebro" element={<AdminRoute><Navigate to="/admin?aba=cerebro" replace /></AdminRoute>} />
             <Route path="/privacidade" element={<PrivacyPolicy />} />
             <Route path="/termos" element={<TermsOfService />} />
 

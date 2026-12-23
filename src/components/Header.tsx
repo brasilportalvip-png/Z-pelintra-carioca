@@ -25,7 +25,6 @@ export const Header: React.FC = () => {
     { to: '/pombagiras', label: 'Falange' },
     { to: '/compatibility', label: 'Sintonia' },
     { to: '/diary', label: 'Diário' },
-    ...(isAdmin ? [{ to: '/cerebro', label: 'Cérebro' }] : []),
   ];
 
   return (

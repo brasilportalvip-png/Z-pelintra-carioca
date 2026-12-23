@@ -476,6 +476,7 @@ export const Chat: React.FC = () => {
 
               <button
                 id="btn_send_chat"
+                aria-label="Enviar"
                 type="submit"
                 disabled={isTyping || !inputText.trim()}
                 className="flex min-h-[48px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-red-800 to-red-600 px-5 py-3 text-sm font-bold text-white shadow-[0_0_20px_rgba(220,38,38,0.45)] transition-all hover:brightness-110 disabled:opacity-40 cursor-pointer"

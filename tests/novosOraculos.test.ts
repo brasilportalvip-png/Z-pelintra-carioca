@@ -126,8 +126,7 @@ describe('Novos oráculos com o livro', () => {
     if (type === 'daimons_72') expect(pedidos[0].systemInstruction).toContain('como o livro apresenta');
     texto = '';
     const local = await call('b');
-    expect(local.code).toBe(200);
-    expect(local.json.reading).toMatch(/<h4>/);
-    expect(local.json.reading).not.toMatch(/undefined|\[object/);
+    expect(local.code).toBe(500);
+    expect(local.json.refunded).toBe(true);
   });
 });

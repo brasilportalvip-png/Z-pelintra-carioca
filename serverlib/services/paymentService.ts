@@ -43,8 +43,13 @@ export async function settleCreditOrder(orderId: string, paymentId: string, paym
     return { http: 400, body: { error: 'Quantidade de créditos do pedido inválida.' } };
   }
   if (order.status === 'credited') {
-    if ((order as any).providerPaymentId && String((order as any).providerPaymentId) !== paymentId) {
-      logger.error('Second approved payment for an already credited order', { orderId, paymentId });
+    const credited = (order as any).providerPaymentId;
+    if (credited && String(credited) !== paymentId) {
+      // Pagou duas vezes o mesmo link: o dinheiro entrou, então os créditos também entram (uma vez por pagamento).
+      const extra = await addPurchaseCredits({ uid: order.uid, amount: order.expectedCredits, paymentId, planId: order.planId });
+      await orderRef.set({ extraPaymentId: paymentId, updatedAt: new Date().toISOString() }, { merge: true });
+      logger.security('Second payment of the same order credited', { orderId, paymentId });
+      return { http: 200, body: { received: true, credited: true, newBalance: extra.newBalance } };
     }
     return { http: 200, body: { received: true, alreadyCredited: true } };
   }

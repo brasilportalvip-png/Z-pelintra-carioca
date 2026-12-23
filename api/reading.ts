@@ -15,7 +15,7 @@ import { drawBaralhoTradicional } from '../src/oraculos/baralhoTradicionalEngine
 import { tossThreeCoins } from '../src/oraculos/moedasEngine.js';
 import { rollThreeDice } from '../src/oraculos/dadosEngine.js';
 import { getBookContext, oracleBookQuestions } from '../serverlib/services/bookContextService.js';
-import { CRISIS_REPLY, isCrisisMessage } from '../serverlib/services/careService.js';
+import { careReply, isCrisisMessage } from '../serverlib/services/careService.js';
 import { throwOpele } from '../src/oraculos/ifaEngine.js';
 import { readSky } from '../src/oraculos/skyEngine.js';
 import { drawHebrewLetters } from '../src/oraculos/hebrewLettersEngine.js';
@@ -109,7 +109,7 @@ export default async function handler(req: Request, res: Response) {
 
   // Sofrimento grave não vira consulta, nem cobrança.
   if (isCrisisMessage(question)) {
-    return res.status(422).json({ error: CRISIS_REPLY, code: 'CARE_FIRST' });
+    return res.status(422).json({ error: careReply(question), code: 'CARE_FIRST' });
   }
 
   // IdempotencyKey is strictly mandatory for any new paid reading consultation
@@ -357,14 +357,11 @@ ${spiritualSystemContext}${bookContext}
       fallbackLevel = geminiRes.fallbackLevel;
     }
   } catch (geminiErr) {
-    logger.warn('Gemini failed for reading, using structured local interpretation:', { error: String(geminiErr) });
+    logger.warn('Gemini failed for reading; credits will be refunded', { error: String(geminiErr) });
   }
 
-  // If AI generation failed, generate deterministic structured local interpretation based EXCLUSIVELY on real rawResult
-  if (!interpretationHtml) {
-    interpretationHtml = buildStructuredLocalInterpretation(type, natalSnapshot, rawResult, intent);
-    modelUsed = 'offline-local-simulator';
-  }
+  // Sem resposta, sem cobrança: cai no estorno lá embaixo, igual ao chat e à Sintonia.
+  if (!interpretationHtml) throw new Error('AI_GENERATION_FAILED');
 
   const readingRecord: OracleReadingRecord = {
     id: newReadingId,
@@ -451,135 +448,10 @@ ${spiritualSystemContext}${bookContext}
   }).catch(() => null);
 
   return res.status(500).json({
-    error: 'Não foi possível concluir a consulta. Seus créditos foram estornados integralmente.',
+    error: 'A conexão caiu no meio da consulta. Seus 5 créditos já voltaram para a conta. Tente de novo.',
     code: 'READING_EXECUTION_FAILED',
     refunded: true,
     newCreditsBalance: refundRes?.newBalance,
   });
 }
-}
-
-function buildStructuredLocalInterpretation(
-  type: string,
-  natal: NatalData,
-  raw: OracleRawResult,
-  intent: any
-): string {
-  let body = '';
-
-  if (raw.tarotSpread) {
-    body += `<h4>🃏 Cartas do Tarot Reveladas:</h4>`;
-    raw.tarotSpread.forEach((pos) => {
-      body += `<p><strong>${pos.label}: ${pos.card.name}</strong> (${pos.isReversed ? 'Invertida' : 'Direta'})<br/>
-      ${pos.specificInterpretation || pos.card.uprightMeaning}<br/>
-      <em>Conselho: ${pos.card.spiritualAdvice}</em></p>`;
-    });
-  }
-
-  if (raw.baralhoCigano) {
-    body += `<h4>🃏 Baralho Cigano (36 Cartas):</h4><p>${raw.baralhoCigano.summary}</p>`;
-    raw.baralhoCigano.cards.forEach((pos: any) => {
-      body += `<p><strong>${pos.label}: ${pos.card.number} — ${pos.card.name}</strong> (${pos.card.keyword})<br/>
-      ${pos.card.meaning}<br/>
-      <em>Orientação: ${pos.card.advice}</em></p>`;
-    });
-  }
-
-  if (raw.baralhoTradicional) {
-    body += `<h4>♠️ Baralho Tradicional (52 Cartas):</h4><p>${raw.baralhoTradicional.summary}</p>`;
-    raw.baralhoTradicional.cards.forEach((pos: any) => {
-      body += `<p><strong>${pos.label}: ${pos.card.name}</strong> (${pos.card.domain})<br/>
-      ${pos.card.meaning}<br/>
-      <em>Orientação: ${pos.card.advice}</em></p>`;
-    });
-  }
-
-  if (raw.moedas) {
-    body += `<h4>🪙 Oráculo das 3 Moedas:</h4>
-    <p>Lançamento: <strong>${raw.moedas.coins.join(' · ')}</strong><br/>
-    <strong>${raw.moedas.patternName}</strong> — ${raw.moedas.energy}<br/>
-    <em>Orientação:</em> ${raw.moedas.advice}</p>`;
-  }
-
-  if (raw.dados) {
-    body += `<h4>🎲 Oráculo dos 3 Dados:</h4>
-    <p>Dados: <strong>${raw.dados.dice.join(' - ')}</strong> (Soma: <strong>${raw.dados.total}</strong>) — ${raw.dados.pattern}<br/>
-    ${raw.dados.energy}<br/>
-    <em>Orientação:</em> ${raw.dados.advice}</p>`;
-  }
-
-  if (raw.buzios) {
-    body += `<h4>🐚 Jogo de Búzios:</h4>
-    <p>Caída com <strong>${raw.buzios.openCount} búzios abertos</strong> e <strong>${raw.buzios.closedCount} fechados</strong>.<br/>
-    Odù Regente: <strong>${raw.buzios.oduName}</strong> — ${raw.buzios.oduEnergy}<br/>
-    <em>Conselho do Odù:</em> ${raw.buzios.oduAdvice}</p>`;
-  }
-
-  if (raw.buziosSegundaCaida) {
-    body += `<h4>🐚 Segunda Caída:</h4>
-    <p><strong>${raw.buziosSegundaCaida.openCount} búzios abertos</strong> — Odù <strong>${raw.buziosSegundaCaida.oduName}</strong> — ${raw.buziosSegundaCaida.oduEnergy}<br/>
-    <em>O que completa:</em> ${raw.buziosSegundaCaida.oduAdvice}</p>`;
-  }
-
-  if (raw.ifa) {
-    body += `<h4>📿 Odù de Ifá: ${raw.ifa.name}</h4>
-    <p>Lugar ${raw.ifa.position} entre os 256. Sinal: ${raw.ifa.signal.map((l) => l.join(' ')).join(' / ')}</p>
-    <p>Força principal, ${raw.ifa.right}.</p>
-    ${raw.ifa.isMeji ? '<p>Odù duplo: a mesma força nas duas pernas, com recado mais forte.</p>' : `<p>O que completa, ${raw.ifa.left}.</p>`}`;
-  }
-
-  if (raw.ceu) {
-    body += `<h4>🌕 Lua e Céu de Agora:</h4>
-    <p><strong>${raw.ceu.phase}</strong>, ${raw.ceu.illumination}% iluminada, em <strong>${raw.ceu.moonSign}</strong>. Sol em ${raw.ceu.sunSign}.</p>
-    <p>${raw.ceu.planets.map((p) => `${p.name} em ${p.sign}${p.retrograde ? ' (retrógrado)' : ''}`).join(', ')}.</p>
-    <p>Próximas fases: ${raw.ceu.nextPhases.map((p) => `${p.name} em ${p.date}`).join('; ')}.</p>`;
-  }
-
-  if (raw.letras) {
-    body += '<h4>📜 As Letras Sagradas:</h4>';
-    raw.letras.forEach((d) => {
-      body += `<p><strong>${d.label}: ${d.letter.name} (${d.letter.letter})</strong> — ${d.letter.meaning}. Caminho ${d.letter.path}, entre ${d.letter.between}. Arcano: ${d.letter.arcanum}.</p>`;
-    });
-  }
-
-  if (raw.anjos) {
-    const { guardiao, mensageiro } = raw.anjos;
-    body += `<h4>👼 Os 72 Anjos:</h4>
-    <p>Anjo da guarda: <strong>${guardiao.name}</strong> (${guardiao.number}º, ${guardiao.choir}, dias ${guardiao.period}).</p>
-    <p>Mensageiro desta pergunta: <strong>${mensageiro.name}</strong> (${mensageiro.number}º, ${mensageiro.choir}).</p>`;
-  }
-
-  if (raw.daimon) {
-    body += `<h4>🔥 Daimon: ${raw.daimon.name}</h4>
-    <p>${raw.daimon.number}º dos 72, ${raw.daimon.title}.</p>
-    <p>O anjo que o governa: <strong>${raw.daimon.balancingAngel.name}</strong>.</p>`;
-  }
-
-  if (raw.numerology) {
-    body += `<h4>🔢 Numerologia da Alma:</h4>
-    <p>Caminho de Vida: <strong>${raw.numerology.lifePathNumber}</strong> | Expressão: <strong>${raw.numerology.expressionNumber}</strong> | Desejo da Alma: <strong>${raw.numerology.soulUrgeNumber}</strong><br/>
-    ${raw.numerology.summary}</p>`;
-  }
-
-  if (raw.cabala) {
-    body += `<h4>🌌 Cabala Hermética e Anjo Guardião:</h4>
-    <p>Esfera da Árvore da Vida: <strong>${raw.cabala.sephirahName}</strong> | Arcanjo Regente: <strong>${raw.cabala.rulingArchangel}</strong><br/>
-    Anjo Guardião: <strong>${raw.cabala.guardianAngel.name}</strong> (${raw.cabala.guardianAngel.choir})</p>`;
-  }
-
-  if (raw.astrology) {
-    body += `<h4>🌙 Astrologia e Horário Cósmico:</h4>
-    <p>Sol em: <strong>${raw.astrology.sunSign}</strong> (Elemento ${raw.astrology.element}, Modo ${raw.astrology.modality})<br/>
-    Fase da Lua: <strong>${raw.astrology.lunarPhase}</strong> — ${raw.astrology.lunarPhaseDescription}<br/>
-    Hora Planetária Regente: <strong>${raw.astrology.planetaryHourRuler ? raw.astrology.planetaryHourRuler : 'não calculada porque a hora de nascimento não foi informada'}</strong></p>`;
-  }
-
-  return `
-    <div class="space-y-4">
-      <h3>🎩 Leitura Oracular — Zé Pelintra Carioca</h3>
-      <p>Consulente: <strong>${natal.fullName}</strong> — Data de Nascimento: <strong>${natal.birthDate}</strong></p>
-      ${body}
-      <p><strong>Reflexão de Zé Pelintra Carioca:</strong> Pés no chão, cabeça erguida e olho aberto nos fatos. O jogo aponta tendências e símbolos para ajudar você a enxergar melhor a situação — quem escolhe o próximo passo é sempre você.</p>
-    </div>
-  `;
 }

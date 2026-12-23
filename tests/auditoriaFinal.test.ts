@@ -46,16 +46,16 @@ describe('auditoria final', () => {
     expect(await credits('aud2')).toBe(15);
   });
 
-  it('a busca no texto do livro é só do administrador, e a estante não é', async () => {
+  it('o Cérebro é só do administrador', async () => {
     vi.stubEnv('VERCEL_ENV', 'production');
     try {
       await user('aud3', 0);
       const busca = await call(rag, 'aud3', { query: { action: 'query' }, body: { query: 'oferenda exu', limit: 20 } });
       expect(busca.status).toBe(403);
       const estante = await call(rag, 'aud3', { method: 'GET', query: { action: 'catalog' } });
-      expect(estante.json.canManage).toBe(false);
+      expect(estante.status).toBe(403);
       await user('admin_aud', 0, 'admin');
-      expect((await call(rag, 'admin_aud', { method: 'GET', query: { action: 'catalog' } })).json.canManage).toBe(true);
+      expect((await call(rag, 'admin_aud', { method: 'GET', query: { action: 'catalog' } })).status).toBe(200);
     } finally {
       vi.unstubAllEnvs();
     }

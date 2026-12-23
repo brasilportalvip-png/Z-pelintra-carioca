@@ -41,7 +41,9 @@ describe('Correções críticas do Cérebro', () => {
       expect(await call(q, 'comum'), q.action).toBe(403);
       expect(await call(q, 'admin1'), q.action).toBe(200);
     }
-    expect(await call({ action: 'catalog' }, 'comum')).toBe(200);
+    expect(await call({ action: 'catalog' }, 'comum')).toBe(403);
+    expect(await call({ action: 'status' }, 'comum')).toBe(403);
+    expect(await call({ action: 'catalog' }, 'admin1')).toBe(200);
   });
 
   it('o contexto enviado à IA do Zé não cita Maria Padilha', async () => {

@@ -105,8 +105,8 @@ export default async function handler(req: Request, res: Response) {
 
   try {
     if (req.method === 'GET') {
-      // Texto integral das obras, grafo, auditoria e backup: só administrador.
-      const isPublicRead = action === 'status' || action === 'catalog' || action === 'falange';
+      // O Cérebro inteiro é só do administrador; a página Falange é de quem tem conta.
+      const isPublicRead = action === 'falange';
       const auth = await authorizeRag(req, res, isPublicRead ? 'read' : 'admin');
       if (!auth.ok) return;
 
@@ -115,7 +115,6 @@ export default async function handler(req: Request, res: Response) {
         const graph = cloud ? await cloudGraph() : loadGraph();
         return res.status(200).json({
           localPreviewMode: auth.localPreviewMode,
-          canManage: auth.localPreviewMode || (req as AuthenticatedRequest).user?.role === 'admin',
           storage: cloud ? 'firestore' : 'arquivo_local',
           searchPending: cloud ? await cloudPending() : false,
           areas: RELIGIOUS_AREAS,

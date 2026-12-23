@@ -44,8 +44,9 @@ const PrivateRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => 
 
 const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, authReady } = useApp();
+  const { pathname } = useLocation();
   if (!authReady) return <LoadingFallback />;
-  if (!user) return <Navigate to="/auth?tab=login&next=%2Fadmin" replace />;
+  if (!user) return <Navigate to={`/auth?tab=login&next=${encodeURIComponent(pathname)}`} replace />;
   return user.role === 'admin' ? <>{children}</> : <Navigate to="/chat" replace />;
 };
 
@@ -164,7 +165,7 @@ function AppContent() {
               }
             />
 
-            <Route path="/cerebro" element={<KnowledgeBrain />} />
+            <Route path="/cerebro" element={<AdminRoute><KnowledgeBrain /></AdminRoute>} />
             <Route path="/privacidade" element={<PrivacyPolicy />} />
             <Route path="/termos" element={<TermsOfService />} />
 

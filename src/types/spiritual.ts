@@ -301,7 +301,6 @@ export interface PermanentSpiritualProfile {
     rulingArchangel: string;
     guardianAngelName: string;
     guardianAngelChoir: string;
-    virtue: string;
     spiritualGuidance: string;
   };
   astrology: {

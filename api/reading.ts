@@ -523,8 +523,8 @@ function buildStructuredLocalInterpretation(
   if (raw.ifa) {
     body += `<h4>📿 Odù de Ifá: ${raw.ifa.name}</h4>
     <p>Lugar ${raw.ifa.position} entre os 256. Sinal: ${raw.ifa.signal.map((l) => l.join(' ')).join(' / ')}</p>
-    <p>Força principal, ${raw.ifa.right}: ${raw.ifa.rightTheme}.</p>
-    ${raw.ifa.isMeji ? '<p>Odù duplo: a mesma força nas duas pernas, com recado mais forte.</p>' : `<p>O que completa, ${raw.ifa.left}: ${raw.ifa.leftTheme}.</p>`}`;
+    <p>Força principal, ${raw.ifa.right}.</p>
+    ${raw.ifa.isMeji ? '<p>Odù duplo: a mesma força nas duas pernas, com recado mais forte.</p>' : `<p>O que completa, ${raw.ifa.left}.</p>`}`;
   }
 
   if (raw.ceu) {
@@ -544,14 +544,14 @@ function buildStructuredLocalInterpretation(
   if (raw.anjos) {
     const { guardiao, mensageiro } = raw.anjos;
     body += `<h4>👼 Os 72 Anjos:</h4>
-    <p>Anjo da guarda: <strong>${guardiao.name}</strong> (${guardiao.number}º, ${guardiao.choir}, dias ${guardiao.period}) — ${guardiao.virtue}.</p>
-    <p>Mensageiro desta pergunta: <strong>${mensageiro.name}</strong> (${mensageiro.number}º, ${mensageiro.choir}) — ${mensageiro.virtue}.</p>`;
+    <p>Anjo da guarda: <strong>${guardiao.name}</strong> (${guardiao.number}º, ${guardiao.choir}, dias ${guardiao.period}).</p>
+    <p>Mensageiro desta pergunta: <strong>${mensageiro.name}</strong> (${mensageiro.number}º, ${mensageiro.choir}).</p>`;
   }
 
   if (raw.daimon) {
     body += `<h4>🔥 Daimon: ${raw.daimon.name}</h4>
     <p>${raw.daimon.number}º dos 72, ${raw.daimon.title}.</p>
-    <p>O anjo que o governa: <strong>${raw.daimon.balancingAngel.name}</strong> — ${raw.daimon.balancingAngel.virtue}.</p>`;
+    <p>O anjo que o governa: <strong>${raw.daimon.balancingAngel.name}</strong>.</p>`;
   }
 
   if (raw.numerology) {
@@ -563,8 +563,7 @@ function buildStructuredLocalInterpretation(
   if (raw.cabala) {
     body += `<h4>🌌 Cabala Hermética e Anjo Guardião:</h4>
     <p>Esfera da Árvore da Vida: <strong>${raw.cabala.sephirahName}</strong> | Arcanjo Regente: <strong>${raw.cabala.rulingArchangel}</strong><br/>
-    Anjo Guardião: <strong>${raw.cabala.guardianAngel.name}</strong> (${raw.cabala.guardianAngel.choir})<br/>
-    <em>Virtude:</em> ${raw.cabala.guardianAngel.virtue}</p>`;
+    Anjo Guardião: <strong>${raw.cabala.guardianAngel.name}</strong> (${raw.cabala.guardianAngel.choir})</p>`;
   }
 
   if (raw.astrology) {

@@ -7,7 +7,6 @@ export interface GuardianAngel {
   choir: string;
   archangel: string;
   period: string;
-  virtue: string;
 }
 
 export interface CabalaResult {
@@ -49,7 +48,7 @@ export function calculateCabala(birthDateStr: string, birthTimeStr?: string | nu
   // 2. Anjo da guarda: a faixa de 5 graus onde o Sol estava no nascimento
   const foundAngel: GuardianAngel = guardianAngel(birthDateStr, birthTimeStr);
 
-  const spiritualGuidance = `Pela sagrada Tradição da Árvore da Vida, a sua centelha vibra sob a esfera de ${sephirah.name}, regida pelo Arcanjo ${sephirah.archangel}. O seu Anjo Guardião (${foundAngel.name}, Coro dos ${foundAngel.choir}) confere a você o dom da ${foundAngel.virtue}. Para abrir caminhos, aja com a dignidade da sua esfera e não se desvie da sua retidão moral.`;
+  const spiritualGuidance = `Pela sagrada Tradição da Árvore da Vida, a sua centelha vibra sob a esfera de ${sephirah.name}, regida pelo Arcanjo ${sephirah.archangel}. O seu Anjo Guardião é ${foundAngel.name}, do Coro dos ${foundAngel.choir}. Para abrir caminhos, aja com a dignidade da sua esfera e não se desvie da sua retidão moral.`;
 
   return {
     methodVersion: 'Cabala-Hermetica-72-Anjos-v2',

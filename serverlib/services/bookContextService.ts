@@ -121,6 +121,10 @@ export function oracleBookQuestions(raw: OracleRawResult, question: string): Boo
     const names = [name, ...(SEFIROT[plain(name)] || [])];
     list.push({ query: `Sefirá ${names.join(' ')} tradução nome divino arcanjo ordem angélica astro`, names, topic: /sefirot|[aá]rvore da vida|cabala/i, take: 1 });
   }
+  if (raw.cabala?.guardianAngel?.number) {
+    const angel = raw.cabala.guardianAngel;
+    list.push({ query: `Gênio ${angel.name} dias que rege influência boa influência contrária`, names: [angel.name], line: new RegExp(`Gênio: ${angel.number} —`), topic: /g[eê]nios|72 anjos/i, take: 1 });
+  }
   if (raw.astrology?.sunSign) {
     list.push({ query: `${raw.astrology.sunSign} símbolo elemento modalidade regente palavras-chave signo`, names: [raw.astrology.sunSign], topic: /signo|astrol/i, take: 1 });
   }
@@ -267,6 +271,29 @@ export function isOtherOdu(hit: { chapter: string; section?: string }, names: st
   return [plain(hit.chapter), plain(hit.section || '')].some((t) => ALL_ODUS.some((n) => has(t, n)));
 }
 
+/** Ficha de lista quebrada por linha ou página: junta tudo até a próxima ficha. */
+async function wholeEntries(hits: RagSearchHit[], entry: RegExp): Promise<RagSearchHit[]> {
+  return Promise.all(hits.map(async (h) => {
+    const lines = h.excerpt.split('\n').map((l) => l.trim()).filter(Boolean);
+    const start = lines.findIndex((l) => entry.test(l));
+    if (start < 0) return h;
+    const next = lines.findIndex((l, i) => i > start && l.startsWith('•'));
+    const parts = lines.slice(start, next < 0 ? undefined : next);
+    if (next < 0) {
+      const index = Number(/_c(\d+)$/.exec(h.chunkId)?.[1] || 0);
+      const around = isCloudBrain() ? await cloudAround(h.bookId, index, 1) : loadBookChunks(h.bookId).slice(index, index + 2);
+      const at = around.findIndex((c) => c.chunkId === h.chunkId);
+      const following = at < 0 ? undefined : around[at + 1];
+      if (following && following.chapter === h.chapter && following.section === h.section) {
+        const more = following.text.split('\n').map((l) => l.trim()).filter(Boolean);
+        const end = more.findIndex((l) => l.startsWith('•'));
+        parts.push(...more.slice(0, end < 0 ? 3 : end));
+      }
+    }
+    return { ...h, excerpt: [...lines.slice(0, start), parts.join(' '), ...(next < 0 ? [] : lines.slice(next))].join('\n') };
+  }));
+}
+
 const search = (query: string, limit: number) => (isCloudBrain() ? cloudQuery : deepQuery)({ query, limit, useAiSynthesis: false, fullText: true });
 
 export async function getBookContext(questions: BookQuestion[], correlationId?: string): Promise<string> {
@@ -277,6 +304,7 @@ export async function getBookContext(questions: BookQuestion[], correlationId?: 
       Promise.all(questions.map(async (q) => {
           const { hits } = await search(q.query, q.wholeChapter || q.wholeSection ? 60 : 20);
           if (q.wholeSection) return sectionPassages(hits, q);
+          if (q.line) return pickPassages(await wholeEntries(hits, q.line), q);
           if (!q.wholeChapter) return pickPassages(q.onlyOdus ? hits.filter((h) => !isOtherOdu(h, q.onlyOdus!)) : hits, q);
           return chapterPassages(hits, q);
         })),

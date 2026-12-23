@@ -17,15 +17,15 @@ const ANGEL_NAMES = [
 
 /** Nove coros de oito anjos, cada um com o seu arcanjo. */
 const CHOIRS = [
-  { choir: 'Serafins', archangel: 'Metatron', virtue: 'amor que purifica e vontade de recomeçar' },
-  { choir: 'Querubins', archangel: 'Raziel', virtue: 'sabedoria e clareza para entender' },
-  { choir: 'Tronos', archangel: 'Tzaphkiel', virtue: 'firmeza, justiça e paciência' },
-  { choir: 'Dominações', archangel: 'Tzadkiel', virtue: 'misericórdia, generosidade e direção' },
-  { choir: 'Potestades', archangel: 'Kamael', virtue: 'coragem e proteção' },
-  { choir: 'Virtudes', archangel: 'Rafael', virtue: 'cura do coração e equilíbrio' },
-  { choir: 'Principados', archangel: 'Haniel', virtue: 'amor, beleza e harmonia' },
-  { choir: 'Arcanjos', archangel: 'Miguel', virtue: 'verdade, palavra certa e discernimento' },
-  { choir: 'Anjos', archangel: 'Gabriel', virtue: 'intuição, companhia e realização' },
+  { choir: 'Serafins', archangel: 'Metatron' },
+  { choir: 'Querubins', archangel: 'Raziel' },
+  { choir: 'Tronos', archangel: 'Tzaphkiel' },
+  { choir: 'Dominações', archangel: 'Tzadkiel' },
+  { choir: 'Potestades', archangel: 'Kamael' },
+  { choir: 'Virtudes', archangel: 'Rafael' },
+  { choir: 'Principados', archangel: 'Haniel' },
+  { choir: 'Arcanjos', archangel: 'Miguel' },
+  { choir: 'Anjos', archangel: 'Gabriel' },
 ] as const;
 
 const SIGNS = ['Áries', 'Touro', 'Gêmeos', 'Câncer', 'Leão', 'Virgem', 'Libra', 'Escorpião', 'Sagitário', 'Capricórnio', 'Aquário', 'Peixes'];
@@ -35,7 +35,6 @@ export interface Angel {
   name: string;
   choir: string;
   archangel: string;
-  virtue: string;
   /** Faixa do Sol: "10° a 15° de Câncer". */
   degrees: string;
 }

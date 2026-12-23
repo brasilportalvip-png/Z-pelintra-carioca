@@ -40,7 +40,7 @@ export function generateNatalSignature(natal: {
   }
 
   // "v2": perfis antigos são recalculados, porque o anjo da guarda saía errado.
-  const norm = `v2|${(natal.fullName || '').trim().toLowerCase()}|${iso}|${(natal.birthTime || '').trim()}`;
+  const norm = `v3|${(natal.fullName || '').trim().toLowerCase()}|${iso}|${(natal.birthTime || '').trim()}`;
   return crypto.createHash('sha256').update(norm).digest('hex');
 }
 
@@ -89,7 +89,7 @@ function deriveArchetypesAndKarmicPatterns(
   }
 
   const recurrentLessons = [
-    `Equilibrar a força de ${cabala.sephirahName} com a virtude de ${cabala.guardianAngel.virtue}.`,
+    `Equilibrar a força de ${cabala.sephirahName} com a guarda do anjo ${cabala.guardianAngel.name}.`,
     `Superar o desafio numerológico do caminho ${lp} sem ceder à vitimização.`,
     `Aprender a discernir entre intuição genuína e projeções da carência afetiva.`,
   ];
@@ -222,7 +222,6 @@ export async function getOrCreateSpiritualProfile(user: UserProfile): Promise<Pe
       rulingArchangel: cabala.rulingArchangel,
       guardianAngelName: cabala.guardianAngel.name,
       guardianAngelChoir: cabala.guardianAngel.choir,
-      virtue: cabala.guardianAngel.virtue,
       spiritualGuidance: cabala.spiritualGuidance,
     },
     astrology: {

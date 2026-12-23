@@ -5,6 +5,7 @@ import { getBookContext, oracleBookQuestions } from '../serverlib/services/bookC
 import { pickPassages } from '../serverlib/services/bookContextService.js';
 import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPersona.js';
 import { firestore } from '../serverlib/_firebaseAdmin.js';
+import { perguntasLivres } from '../serverlib/services/bookSubjects.js';
 import reading from '../api/reading.js';
 import love from '../api/love-compatibility.js';
 import chat from '../api/chat.js';
@@ -127,13 +128,38 @@ describe('Todos os oráculos consultam o livro', () => {
       expect(pedidos[2]).toContain('OBARA-CERTO');
     });
 
-    it('se o banco falhar, a leitura sai do mesmo jeito', async () => {
+    it('se o livro não abre, tenta duas vezes, não responde sem ele e devolve os 5 créditos', async () => {
       const db = fakeFirestore();
-      db.collection = () => { throw new Error('banco fora'); };
+      let vezes = 0;
+      db.collection = () => { vezes++; throw new Error('banco fora'); };
       cloud.__useCloudForTests(db);
-      const r = await call(reading, { type: 'tarot', idempotencyKey: `d${Date.now()}` });
-      expect(r.code).toBe(200);
-      expect(pedidos[0]).not.toContain('TRECHOS DOS LIVROS');
+      const saldo = async () => (await firestore.collection('users').doc('leitor').get()).data()!.credits;
+      const antes = await saldo();
+      const pedidosLivro = [
+        [reading, { type: 'tarot', idempotencyKey: `d${Math.random()}` }],
+        [love, { fullName2: 'Beto Lima', birthDate2: '1988-04-01', idempotencyKey: `e${Math.random()}` }],
+        [chat, { message: 'vou conseguir um emprego melhor?', history: [], idempotencyKey: `f${Math.random()}` }],
+      ] as const;
+      for (const [rota, corpo] of pedidosLivro) {
+        const r = await call(rota, corpo);
+        expect(r.code).toBeGreaterThanOrEqual(500);
+        expect(r.json.error).toContain('5 créditos já voltaram');
+      }
+      expect(pedidos).toHaveLength(0);
+      expect(vezes).toBeGreaterThanOrEqual(6);
+      expect(await saldo()).toBe(antes);
+    });
+
+    it('o aprofundamento continua no livro do que já saiu', async () => {
+      const conversationId = 'conversa-teste-1';
+      await call(chat, { message: 'e qual o conselho desse odù?', history: [{ role: 'user', text: 'o que é Obará nos búzios?' }, { role: 'model', text: 'O odù Obará fala de riqueza.' }], conversationId, idempotencyKey: `g${Math.random()}` });
+      expect(pedidos[0]).toContain('OBARA-CERTO');
+    });
+
+    it('orixá pelo nome abre a seção dele no livro', () => {
+      expect(perguntasLivres('quem é Oxum?')[0].wholeSection!.start.test('Ọ̀ṣun')).toBe(true);
+      expect(perguntasLivres('qualidades de Xangô')[0].wholeSection!.start.test('As qualidades de Ṣàngó')).toBe(true);
+      expect(perguntasLivres('ele vai voltar para mim ainda este ano ou eu preciso esquecer?')[0].wholeSection).toBeUndefined();
     });
   });
 });

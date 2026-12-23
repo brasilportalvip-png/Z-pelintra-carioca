@@ -17,7 +17,6 @@ const PUBLIC_ROUTES: SitemapEntry[] = [
   { loc: '/', lastmod: UPDATED, changefreq: 'daily', priority: 1.0 },
   { loc: '/guia', lastmod: UPDATED, changefreq: 'weekly', priority: 0.9 },
   ...GUIAS.map((g): SitemapEntry => ({ loc: `/guia/${g.slug}`, lastmod: UPDATED, changefreq: 'monthly', priority: 0.8 })),
-  { loc: '/cerebro', lastmod: UPDATED, changefreq: 'weekly', priority: 0.5 },
   { loc: '/privacidade', lastmod: UPDATED, changefreq: 'monthly', priority: 0.3 },
   { loc: '/termos', lastmod: UPDATED, changefreq: 'monthly', priority: 0.3 },
   { loc: '/excluir-conta', lastmod: UPDATED, changefreq: 'monthly', priority: 0.2 },

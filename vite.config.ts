@@ -67,8 +67,18 @@ export default defineConfig(() => {
           // Leitor de PDF: só o administrador usa, não precisa ir para todo visitante.
           globIgnores: ['**/pdf.worker-*.js', '**/pdfReader-*.js', 'guia/**', 'guia.html', 'guia.css', 'og.jpg', 'livro-*.jpg', 'image/**'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-          navigateFallbackDenylist: [/^\/api\//, /^\/excluir-conta/, /^\/politica-de-privacidade/, /^\/guia/, /^\/sitemap\.xml$/, /^\/robots\.txt$/],
+          // Com internet, a página vem sempre do servidor: mudou o site, aparece na hora.
+          // Sem internet (ou lenta demais), abre a que está guardada no aparelho.
+          navigateFallback: null,
+          directoryIndex: null,
+          cleanupOutdatedCaches: true,
           runtimeCaching: [
+            {
+              urlPattern: ({ request, url }) =>
+                request.mode === 'navigate' && !/^\/(api\/|excluir-conta|politica-de-privacidade|guia|sitemap\.xml$|robots\.txt$)/.test(url.pathname),
+              handler: 'NetworkFirst',
+              options: { cacheName: 'paginas', networkTimeoutSeconds: 5, precacheFallback: { fallbackURL: '/index.html' } },
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',

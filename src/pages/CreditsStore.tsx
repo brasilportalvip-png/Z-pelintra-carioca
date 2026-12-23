@@ -88,7 +88,7 @@ export const CreditsStore: React.FC = () => {
       name: 'Plano Ouro',
       price: 100.00,
       credits: 65,
-      badge: 'MELHOR VALOR',
+      badge: 'RECOMENDADO',
       color: 'from-amber-950 to-amber-900',
     },
     {
@@ -96,7 +96,7 @@ export const CreditsStore: React.FC = () => {
       name: 'Plano Diamante',
       price: 150.00,
       credits: 110,
-      badge: 'RECOMENDADO',
+      badge: 'MELHOR VALOR',
       color: 'from-red-950 to-red-900',
     }
   ];

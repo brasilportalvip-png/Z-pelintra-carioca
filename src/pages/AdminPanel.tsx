@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { lazy, Suspense, useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useApp } from '../contexts/AppContext.js';
 import { motion } from 'motion/react';
 import {
@@ -9,10 +10,13 @@ import {
   Ban,
   CheckCircle,
   RefreshCw,
-  Search
+  Search,
+  Brain
 } from 'lucide-react';
 import type { UserProfile, CreditLedgerEntry } from '../types/spiritual.js';
 import { formatBirthDate } from '../utils/readingText.js';
+
+const KnowledgeBrain = lazy(() => import('./KnowledgeBrain.js').then((m) => ({ default: m.KnowledgeBrain })));
 
 interface AdminOrder {
   orderId: string;
@@ -28,8 +32,8 @@ interface AdminOrder {
   createdAt?: string;
 }
 
-type AdminTab = 'users' | 'ledger' | 'orders';
-const TAB_ACTION: Record<AdminTab, string> = { users: 'list_users', ledger: 'list_ledger', orders: 'list_orders' };
+type AdminTab = 'users' | 'ledger' | 'orders' | 'cerebro';
+const TAB_ACTION: Record<Exclude<AdminTab, 'cerebro'>, string> = { users: 'list_users', ledger: 'list_ledger', orders: 'list_orders' };
 const LEDGER_TYPES: Record<string, string> = {
   purchase: 'Compra', refund: 'Devolução', reading: 'Oráculo', chat: 'Chat', promotion: 'Boas-vindas', admin_adjustment: 'Ajuste seu',
 };
@@ -42,8 +46,9 @@ const isPaid = (o: AdminOrder) => o.status === 'credited' || o.status === 'paid'
 
 export const AdminPanel: React.FC = () => {
   const { user: me, apiFetch, setUserCredits } = useApp();
+  const [searchParams] = useSearchParams();
 
-  const [activeTab, setActiveTab] = useState<AdminTab>('users');
+  const [activeTab, setActiveTab] = useState<AdminTab>(searchParams.get('aba') === 'cerebro' ? 'cerebro' : 'users');
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [ledger, setLedger] = useState<CreditLedgerEntry[]>([]);
   const [orders, setOrders] = useState<AdminOrder[]>([]);
@@ -60,6 +65,7 @@ export const AdminPanel: React.FC = () => {
   const [blockModal, setBlockModal] = useState<{ targetUid: string; currentStatus: boolean; reason: string } | null>(null);
 
   const loadData = async (keepMessage = false) => {
+    if (activeTab === 'cerebro') return; // o Cérebro carrega os próprios dados
     setIsLoading(true);
     if (!keepMessage) setStatusMessage(null);
     try {
@@ -301,9 +307,24 @@ export const AdminPanel: React.FC = () => {
           <Coins className="w-4 h-4" />
           Pedidos e Pagamentos ({orders.length})
         </button>
+
+        <button
+          id="tab_admin_cerebro"
+          onClick={() => setActiveTab('cerebro')}
+          className={`flex items-center gap-2 px-4 py-2 rounded text-xs font-bold uppercase transition-all cursor-pointer ${
+            activeTab === 'cerebro' ? 'bg-purple-950/60 text-purple-300 border border-purple-500/40' : 'text-gray-400 hover:text-white'
+          }`}
+        >
+          <Brain className="w-4 h-4" />
+          Cérebro
+        </button>
       </div>
 
-      {activeTab === 'users' ? (
+      {activeTab === 'cerebro' ? (
+        <Suspense fallback={<p className="py-10 text-center text-sm text-gray-300">Abrindo o Cérebro...</p>}>
+          <div className="-mx-4"><KnowledgeBrain /></div>
+        </Suspense>
+      ) : activeTab === 'users' ? (
         <div className="space-y-4">
           <div className="relative max-w-md">
             <Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-500" />

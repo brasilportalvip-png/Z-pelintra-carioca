@@ -10,7 +10,7 @@ export const HOME_SEO: PageSeo = {
 
 export const PAGE_SEO: Record<string, PageSeo> = {
   '/': HOME_SEO,
-  '/cerebro': { title: 'Cérebro: os livros da casa | Zé Pelintra Carioca', description: 'Os livros que servem de base às consultas de Zé Pelintra Carioca: Ifá, orixás, Exu e Pombagira, Jurema, ebós e oráculos.', index: true },
+  '/cerebro': { title: 'Área reservada | Zé Pelintra Carioca', description: 'Área do administrador.', index: false },
   '/privacidade': { title: 'Privacidade e cookies | Zé Pelintra Carioca', description: 'Quais dados o portal Zé Pelintra Carioca guarda, para que servem, como funcionam os cookies e como excluir a sua conta (LGPD).', index: true },
   '/termos': { title: 'Termos de Uso | Zé Pelintra Carioca', description: 'Regras de uso do portal Zé Pelintra Carioca: créditos, pagamentos, consultas, agrados e responsabilidades.', index: true },
   '/auth': { title: 'Entrar ou criar conta | Zé Pelintra Carioca', description: 'Entre no portal Zé Pelintra Carioca ou crie a sua conta.', index: false },

@@ -136,6 +136,13 @@ async function loadOrCreateProfile(firebaseUser: FirebaseUser): Promise<UserProf
   return formatFirestoreProfile(result.profile);
 }
 
+/** O administrador pode estar marcado só no login: confere os dois lugares, como o servidor faz. */
+async function withAdminClaim(firebaseUser: FirebaseUser, profile: UserProfile): Promise<UserProfile> {
+  if (profile.role === 'admin') return profile;
+  const token = await firebaseUser.getIdTokenResult?.().catch(() => null);
+  return token?.claims?.admin ? { ...profile, role: 'admin' } : profile;
+}
+
 const HISTORY_LIMIT = 50;
 const readingTitle = (id: string, data: Record<string, any>): string => {
   if (id.startsWith('read_love_') || data.spreadType === 'love_synastry') return 'Compatibilidade Amorosa';
@@ -248,7 +255,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         try {
           const snap = await getDoc(doc(db!, 'users', firebaseUser.uid));
           if (snap.exists()) {
-            const profile = formatFirestoreProfile(snap.data());
+            const profile = await withAdminClaim(firebaseUser, formatFirestoreProfile(snap.data()));
             if (profile.isBlocked) {
               await signOut(activeAuth);
             } else {
@@ -313,7 +320,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const openSession = async (firebaseUser: FirebaseUser): Promise<UserProfile> => {
-    const profile = await loadOrCreateProfile(firebaseUser);
+    const profile = await withAdminClaim(firebaseUser, await loadOrCreateProfile(firebaseUser));
     if (profile.isBlocked) {
       if (auth) await signOut(auth);
       throw new FriendlyError(BLOCKED_MESSAGE);

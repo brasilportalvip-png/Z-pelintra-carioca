@@ -2,7 +2,7 @@
 export interface SitePage { path: string; name: string; aliases: string[]; about: string }
 
 export const SITE_PAGES: SitePage[] = [
-  { path: '/#livro', name: 'O livro da casa', aliases: ['livro', 'livro da casa', 'livro do ze', 'comprar o livro', 'comprar livro'], about: 'vende o livro Zé Pelintra Carioca em PDF, com 3.985 páginas, por R$ 387' },
+  { path: '/#livro', name: 'O livro da casa', aliases: ['livro', 'livros', 'livro da casa', 'livros da casa', 'livro do ze', 'comprar o livro', 'comprar livro'], about: 'vende o livro Zé Pelintra Carioca em PDF, com 3.985 páginas, por R$ 387' },
   { path: '/dashboard', name: 'Painel', aliases: ['painel', 'inicio', 'menu', 'tela inicial'], about: 'mostra os créditos e os atalhos para tudo' },
   { path: '/readings', name: 'Oráculos', aliases: ['oraculos', 'oraculo', 'jogos', 'tarot', 'taro', 'buzios', 'baralho', 'baralho cigano', 'baralho tradicional', 'moedas', 'dados', 'ifa', 'odu', 'odus', 'numerologia', 'cabala', 'letras da cabala', 'astrologia', 'anjos', 'daimons', 'lua', 'lua e ceu'], about: 'tarot, baralho cigano, baralho tradicional, búzios, búzios completo, moedas, dados, odù Ifá, Ifá dos 256 odùs, numerologia, cabala, 22 letras, 72 anjos, 72 daimons, astrologia, lua e céu de agora' },
   { path: '/readings?historico=1', name: 'Minhas consultas', aliases: ['minhas consultas', 'historico', 'consultas antigas', 'leituras antigas', 'minhas leituras'], about: 'guarda as leituras e conversas já feitas, para reler de graça' },
@@ -11,7 +11,6 @@ export const SITE_PAGES: SitePage[] = [
   { path: '/diary', name: 'Diário', aliases: ['diario', 'diario espiritual', 'meu diario'], about: 'caderno particular para sonhos, sinais e experiências' },
   { path: '/library', name: 'Biblioteca', aliases: ['biblioteca', 'ervas', 'banhos', 'velas', 'salmos'], about: 'malandragem e orixás, ervas e banhos, velas e salmos' },
   { path: '/credits', name: 'Créditos', aliases: ['creditos', 'credito', 'planos', 'plano', 'comprar creditos', 'loja', 'pagamento'], about: 'compra de créditos pelo Mercado Pago, com Pix ou cartão' },
-  { path: '/cerebro', name: 'Cérebro', aliases: ['cerebro', 'livros', 'livros da casa'], about: 'lista os livros da casa' },
   { path: '/privacidade', name: 'Privacidade', aliases: ['privacidade', 'politica de privacidade', 'cookies', 'excluir conta', 'meus dados'], about: 'privacidade, cookies, baixar os seus dados e excluir a conta' },
   { path: '/termos', name: 'Termos', aliases: ['termos', 'termos de uso', 'regras'], about: 'as regras de uso' },
 ];
@@ -60,7 +59,7 @@ const HELP: Array<{ when: RegExp; say: string }> = [
   { when: /\bonde (ficam?|estao|vejo|acho|encontro)\b.*\b(consultas|leituras|conversas|historico)\b/, say: 'Está tudo guardado. As leituras ficam no **Painel**, em **Minhas consultas**. As conversas daqui ficam no botão **Conversas**, em cima.' },
   { when: /\b(quais|que) (jogos|oraculos|consultas|telas|paginas)\b.*\b(tem|faz|existem?|site|aqui)\b|\bo que (da pra|posso) fazer (aqui|no site)\b|\bo que (o|esse|este) site (tem|faz)\b/, say: `A casa tem:\n\n${SITE_PAGES.slice(1, 9).map((p) => `- **${p.name}**: ${p.about}`).join('\n')}\n\nÉ só escrever "abre os oráculos" que eu levo você.` },
   { when: /\bo que (e|eh) (o |um |esse )?agrado\b|\bcomo (mando|mandar|dou|dar|faco) (um |o )?agrado\b/, say: 'Agrado é um mimo pra casa, pelo LivePix: um café, uma cerveja, o que você quiser. É só para quem quer. **Não compra crédito, sorte, amor nem proteção.** Para ver, toque no botão do agrado.' },
-  { when: /\bo que (e|eh|tem|faz) (n?[ao] |em )?(falange|sintonia|diario|biblioteca|painel|cerebro)\b/, say: '' },
+  { when: /\bo que (e|eh|tem|faz) (n?[ao] |em )?(falange|sintonia|diario|biblioteca|painel)\b/, say: '' },
 ];
 
 /** Dúvida sobre o próprio site: resposta pronta e de graça. */

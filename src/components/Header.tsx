@@ -25,7 +25,6 @@ export const Header: React.FC = () => {
     { to: '/pombagiras', label: 'Falange' },
     { to: '/compatibility', label: 'Sintonia' },
     { to: '/diary', label: 'Diário' },
-    { to: '/cerebro', label: 'Cérebro' },
   ];
 
   return (
@@ -72,9 +71,6 @@ export const Header: React.FC = () => {
           </nav>
         ) : (
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-gray-300">
-            <Link to="/cerebro" className="hover:text-[#F5D67A] whitespace-nowrap shrink-0 transition-colors">
-              Cérebro
-            </Link>
             <Link to="/privacidade" className="hover:text-white whitespace-nowrap shrink-0 transition-colors">
               Privacidade
             </Link>

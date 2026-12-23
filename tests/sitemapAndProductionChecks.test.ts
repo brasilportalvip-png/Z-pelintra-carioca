@@ -11,7 +11,7 @@ describe('Sitemap, Robots e Proteções de Produção (Requisitos 27, 28, 30)', 
     expect(xml).toContain('<?xml version="1.0" encoding="UTF-8"?>');
     expect(xml).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">');
     expect(xml).toContain('<loc>https://z-pelintra-carioca.vercel.app/</loc>');
-    expect(xml).toContain('<loc>https://z-pelintra-carioca.vercel.app/cerebro</loc>');
+    expect(xml).not.toContain('/cerebro');
     expect(xml).toContain('<loc>https://z-pelintra-carioca.vercel.app/privacidade</loc>');
     expect(xml).toContain('<loc>https://z-pelintra-carioca.vercel.app/termos</loc>');
 

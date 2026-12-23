@@ -18,7 +18,6 @@ import {
 } from 'lucide-react';
 import { auth } from '../firebase/firebase.js';
 import { useApp } from '../contexts/AppContext.js';
-import { HouseBooks } from '../components/HouseBooks.js';
 import { buildPdfBook, partTitles } from '../utils/pdfBook.js';
 import {
   RELIGIOUS_AREAS,
@@ -152,7 +151,6 @@ export const KnowledgeBrain: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabKey>('ingest');
   const [readingPdf, setReadingPdf] = useState(false);
   const [localPreviewMode, setLocalPreviewMode] = useState(false);
-  const [canManage, setCanManage] = useState(false);
   const [catalog, setCatalog] = useState<RagBookRecord[]>([]);
   const [crossRefsCount, setCrossRefsCount] = useState(0);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
@@ -220,7 +218,6 @@ export const KnowledgeBrain: React.FC = () => {
         throw new Error(data?.error || 'Falha ao carregar o catálogo do Cérebro RAG.');
       }
       setLocalPreviewMode(Boolean(data.localPreviewMode));
-      setCanManage(Boolean(data.canManage));
       setSearchPending(Boolean(data.searchPending));
       setStorage(String(data.storage || ''));
       setCatalog(Array.isArray(data.catalog) ? data.catalog : []);
@@ -234,10 +231,7 @@ export const KnowledgeBrain: React.FC = () => {
 
   // Espera o login carregar: antes disso o servidor recusaria o pedido.
   useEffect(() => {
-    if (!authReady) return;
-    if (user) void loadCatalogData();
-    else { setCanManage(false); setLoadingCatalog(false); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (authReady) void loadCatalogData();
   }, [authReady, user?.uid, loadCatalogData]);
 
   const stats = useMemo(() => {
@@ -756,11 +750,6 @@ export const KnowledgeBrain: React.FC = () => {
     { key: 'audit', label: 'AUDITAR CÉREBRO', icon: <ShieldCheck className="h-4 w-4" /> },
     { key: 'memory', label: 'EXPORTAR MEMÓRIA', icon: <Database className="h-4 w-4" /> },
   ];
-
-  // As ferramentas são do administrador; o servidor também confere.
-  if (!canManage && user?.role !== 'admin') {
-    return <HouseBooks books={catalog} signedIn={Boolean(user)} loading={loadingCatalog} error={bannerError} onRetry={() => void loadCatalogData()} />;
-  }
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 text-white">

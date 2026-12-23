@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as cloud from '../serverlib/services/ragCloud.js';
 import * as gemini from '../serverlib/services/geminiService.js';
 import { getBookContext, oracleBookQuestions } from '../serverlib/services/bookContextService.js';
-import { isSensitivePassage } from '../serverlib/services/careService.js';
+import { pickPassages } from '../serverlib/services/bookContextService.js';
+import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPersona.js';
 import { firestore } from '../serverlib/_firebaseAdmin.js';
 import reading from '../api/reading.js';
 import love from '../api/love-compatibility.js';
@@ -76,11 +77,13 @@ describe('Todos os oráculos consultam o livro', () => {
     expect(texto).not.toContain('DEZ-DE-Copas');
   });
 
-  it('só suicídio fica fora; aviso de morte do odù passa', () => {
-    const p = (excerpt: string) => isSensitivePassage({ chapter: '', section: '', excerpt });
-    expect(p('capítulo sobre o suicídio')).toBe(true);
-    expect(p('quem tira este signo pode morrer cedo')).toBe(false);
-    expect(p('O Enforcado representa pausa')).toBe(false);
+  it('nenhum assunto do livro é filtrado, e o sentido é o do livro', async () => {
+    const excerpt = 'Osogbo: morte e suicídio, matança para o orixá e ebó.';
+    const hit = { chunkId: 'c', citationLabel: '[x]', chapter: 'Os suicidas', section: 's', excerpt } as any;
+    expect(pickPassages([hit], { query: 'x', take: 3 })[0].text).toBe(excerpt);
+    expect(await contexto({ baralhoTradicional: { cards: [{ card: { name: '10 de Ouros' } }] } })).toContain('vale o livro');
+    expect(personalidadeZePelintraSuprema()).toContain('Matança, sacrifício e oferenda fazem parte da religião');
+    expect(personalidadeZePelintraSuprema()).not.toContain("abate");
   });
 
   describe('na rota de verdade', () => {

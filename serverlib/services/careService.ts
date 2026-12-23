@@ -26,8 +26,3 @@ export const CRISIS_REPLY = [
   'O CVV atende de graça, 24 horas, pelo telefone 188 e pelo site cvv.org.br. Se houver perigo agora, ligue 192 (SAMU) ou vá ao pronto-socorro mais próximo.',
   'Tem alguém perto de você neste momento? Esta conversa não gastou seus créditos.',
 ].join('\n\n');
-
-/** Só trechos sobre suicídio ficam fora da consulta. O resto do livro passa inteiro. */
-export function isSensitivePassage(hit: { chapter: string; section: string; excerpt: string }): boolean {
-  return /suicid|\bse mat(ar|ou)\b|\benforc(ar|ou|amento)\b|tir(ar|ou) a propria vida/.test(normalize(`${hit.chapter} ${hit.section} ${hit.excerpt}`));
-}

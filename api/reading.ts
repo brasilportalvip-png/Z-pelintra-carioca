@@ -468,7 +468,7 @@ const METHOD_NOTES: Record<string, string> = {
   cabala_letras:
     'Três letras hebraicas sorteadas: Situação, Desafio e Direção. Use o sentido da palavra, o caminho entre as esferas e o arcano de cada uma.',
   anjos_72:
-    'O guardião vem do nascimento e não muda; o mensageiro foi sorteado para esta pergunta. Fale dos dois com ternura e termine com uma prece curta escrita por você.',
+    'O guardião vem do nascimento e não muda; o mensageiro foi sorteado para esta pergunta. Fale dos dois como o livro apresenta e termine com o que o livro ensina para pedir a ajuda deles.',
   daimons_72:
     'Leia o daimon como o livro apresenta: título, legiões, como aparece e o que lhe é atribuído, e ligue isso à pergunta. Feche com o anjo de mesmo número, que a tradição põe para governá-lo.',
 };

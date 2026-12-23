@@ -50,7 +50,7 @@ export default defineConfig(() => {
           // Leitor de PDF: só o administrador usa, não precisa ir para todo visitante.
           globIgnores: ['**/pdf.worker-*.js', '**/pdfReader-*.js'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-          navigateFallbackDenylist: [/^\/api\//],
+          navigateFallbackDenylist: [/^\/api\//, /^\/excluir-conta/, /^\/politica-de-privacidade/],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

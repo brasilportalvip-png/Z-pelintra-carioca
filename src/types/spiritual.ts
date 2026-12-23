@@ -213,6 +213,7 @@ export interface ReadingHistory {
   userId: string;
   type: string;
   title: string;
+  question?: string;
   date: string;
   content: any;
   creditsUsed: number;

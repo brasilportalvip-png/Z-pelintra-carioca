@@ -12,31 +12,58 @@ import {
   Search
 } from 'lucide-react';
 import type { UserProfile, CreditLedgerEntry } from '../types/spiritual.js';
+import { formatBirthDate } from '../utils/readingText.js';
+
+interface AdminOrder {
+  orderId: string;
+  kind: 'creditos' | 'especial';
+  uid?: string;
+  userName?: string;
+  userEmail?: string;
+  planName?: string;
+  expectedAmount?: number;
+  status?: string;
+  providerStatus?: string;
+  providerPaymentId?: string;
+  createdAt?: string;
+}
+
+type AdminTab = 'users' | 'ledger' | 'orders';
+const TAB_ACTION: Record<AdminTab, string> = { users: 'list_users', ledger: 'list_ledger', orders: 'list_orders' };
+const LEDGER_TYPES: Record<string, string> = {
+  purchase: 'Compra', refund: 'Devolução', reading: 'Oráculo', chat: 'Chat', promotion: 'Boas-vindas', admin_adjustment: 'Ajuste seu',
+};
+const PROVIDER_STATUS: Record<string, string> = {
+  approved: 'aprovado', pending: 'esperando pagamento', in_process: 'em análise', rejected: 'recusado', cancelled: 'cancelado',
+  refunded: 'devolvido ao cliente', charged_back: 'contestado no cartão', in_mediation: 'em disputa', authorized: 'autorizado',
+};
+const when = (iso?: string) => (iso && !Number.isNaN(Date.parse(iso)) ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
+const isPaid = (o: AdminOrder) => o.status === 'credited' || o.status === 'paid';
 
 export const AdminPanel: React.FC = () => {
-  const { apiFetch } = useApp();
+  const { user: me, apiFetch, setUserCredits } = useApp();
 
-  const [activeTab, setActiveTab] = useState<'users' | 'ledger'>('users');
+  const [activeTab, setActiveTab] = useState<AdminTab>('users');
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [ledger, setLedger] = useState<CreditLedgerEntry[]>([]);
+  const [orders, setOrders] = useState<AdminOrder[]>([]);
+  const [checkingOrder, setCheckingOrder] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
 
   const [adjustUid, setAdjustUid] = useState<string | null>(null);
-  const [adjustAmount, setAdjustAmount] = useState<number>(0);
+  const [adjustAmount, setAdjustAmount] = useState('');
   const [adjustReason, setAdjustReason] = useState<string>('Ajuste de suporte');
+  const [modalError, setModalError] = useState('');
   const [statusMessage, setStatusMessage] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
   const [blockModal, setBlockModal] = useState<{ targetUid: string; currentStatus: boolean; reason: string } | null>(null);
 
-  const loadData = async () => {
+  const loadData = async (keepMessage = false) => {
     setIsLoading(true);
-    setStatusMessage(null);
+    if (!keepMessage) setStatusMessage(null);
     try {
-      const url = activeTab === 'users'
-        ? '/api/admin?action=list_users'
-        : '/api/admin?action=list_ledger';
-
-      const res = await apiFetch(url);
+      const res = await apiFetch(`/api/admin?action=${TAB_ACTION[activeTab]}`);
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
@@ -45,6 +72,8 @@ export const AdminPanel: React.FC = () => {
 
       if (activeTab === 'users') {
         setUsers(Array.isArray(data.users) ? data.users : []);
+      } else if (activeTab === 'orders') {
+        setOrders(Array.isArray(data.orders) ? data.orders : []);
       } else {
         setLedger(Array.isArray(data.entries) ? data.entries : []);
       }
@@ -60,33 +89,64 @@ export const AdminPanel: React.FC = () => {
   };
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [activeTab]);
 
-  const handleAdjustCredits = async (targetUid: string) => {
-    if (adjustAmount === 0) return;
+  const handleCheckOrder = async (orderId: string) => {
+    setCheckingOrder(orderId);
     setStatusMessage(null);
+    try {
+      const res = await apiFetch('/api/admin?action=check_order', { method: 'POST', body: JSON.stringify({ orderId }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Não foi possível conferir agora.');
+      setStatusMessage(
+        data.status === 'approved'
+          ? { type: 'success', text: 'O Mercado Pago confirmou o pagamento e o pedido foi liberado.' }
+          : { type: 'error', text: data.found ? `Ainda não foi pago. Situação no Mercado Pago: ${PROVIDER_STATUS[data.status] || data.status}.` : 'O Mercado Pago não tem nenhum pagamento deste pedido.' }
+      );
+      await loadData(true);
+    } catch (err: any) {
+      setStatusMessage({ type: 'error', text: err.message || 'Não foi possível conferir agora.' });
+    } finally {
+      setCheckingOrder(null);
+    }
+  };
+
+  const handleAdjustCredits = async (targetUid: string) => {
+    const delta = Number(adjustAmount);
+    if (!Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 1000) {
+      setModalError('Escreva um número inteiro de -1000 a 1000, diferente de zero.');
+      return;
+    }
+    if (adjustReason.trim().length < 2) {
+      setModalError('Escreva o motivo do ajuste.');
+      return;
+    }
+    setModalError('');
+    setStatusMessage(null);
+    setIsSaving(true);
     try {
       const res = await apiFetch('/api/admin?action=update_credits', {
         method: 'POST',
         body: JSON.stringify({
           targetUid,
-          creditsDelta: Number(adjustAmount),
-          reason: adjustReason,
+          creditsDelta: delta,
+          reason: adjustReason.trim(),
         }),
       });
 
-      if (!res.ok) {
-        const d = await res.json();
-        throw new Error(d.error || 'Falha ao ajustar créditos');
-      }
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error || 'Falha ao ajustar créditos');
 
+      if (targetUid === me?.uid) setUserCredits(d.newBalance);
       setAdjustUid(null);
-      setAdjustAmount(0);
-      setStatusMessage({ type: 'success', text: 'Créditos ajustados com sucesso!' });
-      await loadData();
+      setAdjustAmount('');
+      setStatusMessage({ type: 'success', text: `Créditos ajustados. Novo saldo: ${d.newBalance}.` });
+      await loadData(true);
     } catch (err: any) {
-      setStatusMessage({ type: 'error', text: err.message || 'Erro ao ajustar créditos' });
+      setModalError(err.message || 'Erro ao ajustar créditos');
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -94,6 +154,7 @@ export const AdminPanel: React.FC = () => {
     if (!blockModal) return;
     const { targetUid, currentStatus, reason } = blockModal;
     setStatusMessage(null);
+    setIsSaving(true);
 
     try {
       const res = await apiFetch('/api/admin?action=block_user', {
@@ -101,20 +162,22 @@ export const AdminPanel: React.FC = () => {
         body: JSON.stringify({
           targetUid,
           isBlocked: !currentStatus,
-          reason: reason || 'Ação administrativa',
+          reason: reason.trim().length >= 2 ? reason.trim() : 'Ação administrativa',
         }),
       });
 
       if (!res.ok) {
-        const d = await res.json();
+        const d = await res.json().catch(() => ({}));
         throw new Error(d.error || 'Falha ao alterar bloqueio');
       }
 
       setBlockModal(null);
       setStatusMessage({ type: 'success', text: `Usuário ${!currentStatus ? 'bloqueado' : 'desbloqueado'} com sucesso!` });
-      await loadData();
+      await loadData(true);
     } catch (err: any) {
-      setStatusMessage({ type: 'error', text: err.message || 'Erro ao alterar status' });
+      setModalError(err.message || 'Erro ao alterar status');
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -123,6 +186,7 @@ export const AdminPanel: React.FC = () => {
     return (
       (u.fullName || '').toLowerCase().includes(term) ||
       (u.email || '').toLowerCase().includes(term) ||
+      (u.phone || '').replace(/\D/g, '').includes(term.replace(/\D/g, '') || '\u0000') ||
       (u.uid || '').toLowerCase().includes(term)
     );
   });
@@ -141,7 +205,7 @@ export const AdminPanel: React.FC = () => {
         </div>
 
         <button
-          onClick={loadData}
+          onClick={() => void loadData()}
           disabled={isLoading}
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-purple-900/50 bg-purple-950/30 text-xs text-purple-300 hover:bg-purple-950/60 cursor-pointer self-start sm:self-auto disabled:opacity-50"
         >
@@ -184,6 +248,7 @@ export const AdminPanel: React.FC = () => {
               placeholder="Ex: Suspeita de fraude, solicitação do usuário, etc."
               className="w-full rounded-xl border border-zinc-800 bg-black/80 p-3 text-xs text-white mb-4 outline-none focus:border-purple-500"
             />
+            {modalError && <p role="alert" className="mb-3 text-xs text-red-300">{modalError}</p>}
             <div className="flex justify-end gap-2">
               <button
                 onClick={() => setBlockModal(null)}
@@ -192,6 +257,7 @@ export const AdminPanel: React.FC = () => {
                 Cancelar
               </button>
               <button
+                disabled={isSaving}
                 onClick={handleConfirmBlock}
                 className="px-4 py-2 rounded-xl bg-red-700 text-xs font-bold text-white hover:bg-red-600 cursor-pointer"
               >
@@ -202,7 +268,7 @@ export const AdminPanel: React.FC = () => {
         </div>
       )}
 
-      <div id="admin_tab_triggers" className="mb-6 flex gap-2 border-b border-zinc-900 pb-3">
+      <div id="admin_tab_triggers" className="mb-6 flex flex-wrap gap-2 border-b border-zinc-900 pb-3">
         <button
           id="tab_admin_users"
           onClick={() => setActiveTab('users')}
@@ -224,6 +290,17 @@ export const AdminPanel: React.FC = () => {
           <History className="w-4 h-4" />
           Livro-Razão de Créditos ({ledger.length})
         </button>
+
+        <button
+          id="tab_admin_orders"
+          onClick={() => setActiveTab('orders')}
+          className={`flex items-center gap-2 px-4 py-2 rounded text-xs font-bold uppercase transition-all cursor-pointer ${
+            activeTab === 'orders' ? 'bg-purple-950/60 text-purple-300 border border-purple-500/40' : 'text-gray-400 hover:text-white'
+          }`}
+        >
+          <Coins className="w-4 h-4" />
+          Pedidos e Pagamentos ({orders.length})
+        </button>
       </div>
 
       {activeTab === 'users' ? (
@@ -232,7 +309,7 @@ export const AdminPanel: React.FC = () => {
             <Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-500" />
             <input
               type="text"
-              placeholder="Buscar por nome, e-mail ou UID..."
+              placeholder="Buscar por nome, e-mail ou telefone..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full rounded-lg border border-zinc-800 bg-zinc-950 pl-9 pr-4 py-2 text-xs text-white focus:border-purple-500 focus:outline-none"
@@ -269,8 +346,8 @@ export const AdminPanel: React.FC = () => {
                           </span>
                         )}
                       </td>
-                      <td className="p-3 font-mono">{u.email}</td>
-                      <td className="p-3">{u.birthDate || 'N/I'} • {u.birthTime || 'Hora N/I'}</td>
+                      <td className="p-3">{u.email}{u.phone && <span className="block text-gray-400">{u.phone}</span>}</td>
+                      <td className="p-3 whitespace-nowrap">{formatBirthDate(u.birthDate) || 'Falta completar'}{u.birthTime ? ` • ${u.birthTime}` : ''}</td>
                       <td className="p-3 font-mono font-bold text-[#D4AF37]">{u.credits} cr</td>
                       <td className="p-3">
                         {u.isBlocked ? (
@@ -285,14 +362,16 @@ export const AdminPanel: React.FC = () => {
                       </td>
                       <td className="p-3 text-right space-x-2">
                         <button
-                          onClick={() => { setAdjustUid(u.uid); setAdjustAmount(0); }}
+                          onClick={() => { setModalError(''); setAdjustUid(u.uid); setAdjustAmount(''); }}
                           className="px-2.5 py-1 rounded bg-zinc-800 text-[11px] text-gray-200 hover:bg-zinc-700 cursor-pointer"
                         >
                           Ajustar Créditos
                         </button>
                         <button
-                          onClick={() => setBlockModal({ targetUid: u.uid, currentStatus: u.isBlocked, reason: '' })}
-                          className={`px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer ${
+                          disabled={u.uid === me?.uid}
+                          title={u.uid === me?.uid ? 'Esta é a sua conta' : undefined}
+                          onClick={() => { setModalError(''); setBlockModal({ targetUid: u.uid, currentStatus: u.isBlocked, reason: '' }); }}
+                          className={`px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
                             u.isBlocked
                               ? 'bg-green-950/50 text-green-300 border border-green-800/50 hover:bg-green-900/50'
                               : 'bg-red-950/50 text-red-300 border border-red-800/50 hover:bg-red-900/50'
@@ -308,13 +387,57 @@ export const AdminPanel: React.FC = () => {
             </table>
           </div>
         </div>
+      ) : activeTab === 'orders' ? (
+        <div className="overflow-x-auto rounded-2xl border border-zinc-800 bg-zinc-950/80">
+          <table className="w-full text-left text-xs text-gray-300">
+            <thead className="bg-zinc-900/60 text-[10px] uppercase font-mono text-purple-300 border-b border-zinc-800">
+              <tr>
+                <th className="p-3">Data / Hora</th>
+                <th className="p-3">Cliente</th>
+                <th className="p-3">Plano</th>
+                <th className="p-3">Valor</th>
+                <th className="p-3">Situação</th>
+                <th className="p-3 text-right">Ação</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-900">
+              {orders.length === 0 ? (
+                <tr><td colSpan={6} className="p-6 text-center text-gray-400">Nenhum pedido até o momento.</td></tr>
+              ) : orders.map((o) => (
+                <tr key={o.orderId} className="hover:bg-zinc-900/30">
+                  <td className="p-3 whitespace-nowrap">{when(o.createdAt)}</td>
+                  <td className="p-3">{o.userName || '—'}<span className="block text-gray-400">{o.userEmail}</span></td>
+                  <td className="p-3">{o.planName}{o.kind === 'especial' && <span className="block font-bold text-[#F5D67A]">Jogo com o Cigano</span>}</td>
+                  <td className="p-3 whitespace-nowrap font-bold text-white">{Number(o.expectedAmount || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</td>
+                  <td className={`p-3 font-bold ${isPaid(o) ? 'text-green-400' : 'text-amber-300'}`}>
+                    {isPaid(o) ? (o.kind === 'especial' ? 'Pago' : 'Pago e creditado') : 'Não pago'}
+                    {o.providerStatus && o.providerStatus !== 'approved' && <span className="block font-normal text-gray-300">Mercado Pago: {PROVIDER_STATUS[o.providerStatus] || o.providerStatus}</span>}
+                    {o.providerPaymentId && <span className="block font-mono font-normal text-gray-400">nº {o.providerPaymentId}</span>}
+                  </td>
+                  <td className="p-3 text-right">
+                    {!isPaid(o) && (
+                      <button
+                        type="button"
+                        disabled={checkingOrder !== null}
+                        onClick={() => void handleCheckOrder(o.orderId)}
+                        className="px-2.5 py-1 rounded bg-zinc-800 text-[11px] text-gray-200 hover:bg-zinc-700 cursor-pointer disabled:opacity-50"
+                      >
+                        {checkingOrder === o.orderId ? 'Conferindo...' : 'Conferir pagamento'}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-zinc-800 bg-zinc-950/80">
           <table className="w-full text-left text-xs text-gray-300">
             <thead className="bg-zinc-900/60 text-[10px] uppercase font-mono text-purple-300 border-b border-zinc-800">
               <tr>
                 <th className="p-3">Data / Hora</th>
-                <th className="p-3">Usuário UID</th>
+                <th className="p-3">Usuário</th>
                 <th className="p-3">Tipo</th>
                 <th className="p-3">Valor</th>
                 <th className="p-3">Saldo Anterior / Novo</th>
@@ -332,9 +455,9 @@ export const AdminPanel: React.FC = () => {
                 ledger.map((entry) => (
                   <tr key={entry.id} className="hover:bg-zinc-900/30">
                     <td className="p-3 font-mono text-[11px] text-gray-400">
-                      {new Date(entry.timestamp).toLocaleString('pt-BR')}
+                      {when(entry.timestamp)}
                     </td>
-                    <td className="p-3 font-mono text-[11px]">{entry.uid}</td>
+                    <td className="p-3" title={entry.uid}>{(entry as any).userName || entry.uid}</td>
                     <td className="p-3">
                       <span className={`px-2 py-0.5 rounded text-[10px] font-mono ${
                         entry.type === 'purchase'
@@ -343,7 +466,7 @@ export const AdminPanel: React.FC = () => {
                           ? 'bg-yellow-950/60 text-yellow-300 border border-yellow-800/50'
                           : 'bg-zinc-900 text-gray-300'
                       }`}>
-                        {entry.type}
+                        {LEDGER_TYPES[entry.type] || entry.type}
                       </span>
                     </td>
                     <td className={`p-3 font-mono font-bold ${entry.amount > 0 ? 'text-green-400' : 'text-red-400'}`}>
@@ -376,9 +499,10 @@ export const AdminPanel: React.FC = () => {
               <div>
                 <label className="block text-[10px] uppercase font-mono text-gray-400 mb-1">Delta de Créditos</label>
                 <input
-                  type="number"
+                  type="text"
+                  placeholder="Ex: 30 ou -10"
                   value={adjustAmount}
-                  onChange={(e) => setAdjustAmount(parseInt(e.target.value, 10) || 0)}
+                  onChange={(e) => setAdjustAmount(e.target.value.replace(/(?!^-)[^\d]/g, ''))}
                   className="w-full rounded-md border border-zinc-800 bg-black px-3 py-1.5 text-xs text-white"
                 />
               </div>
@@ -392,6 +516,7 @@ export const AdminPanel: React.FC = () => {
                 />
               </div>
             </div>
+            {modalError && <p role="alert" className="mt-3 text-xs text-red-300">{modalError}</p>}
             <div className="flex justify-end gap-2 mt-4">
               <button
                 onClick={() => setAdjustUid(null)}
@@ -400,10 +525,11 @@ export const AdminPanel: React.FC = () => {
                 Cancelar
               </button>
               <button
+                disabled={isSaving}
                 onClick={() => handleAdjustCredits(adjustUid)}
                 className="px-4 py-1.5 rounded-md bg-purple-600 text-white font-bold text-xs hover:bg-purple-500 cursor-pointer"
               >
-                Confirmar Ajuste
+                {isSaving ? 'Salvando...' : 'Confirmar Ajuste'}
               </button>
             </div>
           </div>

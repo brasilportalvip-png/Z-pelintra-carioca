@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { ORACLE_TITLES } from '../config/oracleTitles';
 import { ReadingViewer } from '../components/ReadingViewer';
+import { formatBirthDate, readingToPrintHtml } from '../utils/readingText';
 import {
   READING_CONSULTATION_COST,
   INSUFFICIENT_CREDITS_MESSAGE,
@@ -28,27 +29,19 @@ function escapeHtml(str: string): string {
     .replace(/'/g, '&#039;');
 }
 
-function sanitizeHtmlForPrint(html: string): string {
-  return String(html || '')
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-    .replace(/<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi, '')
-    .replace(/<object\b[^<]*(?:(?!<\/object>)<[^<]*)*<\/object>/gi, '')
-    .replace(/<embed\b[^<]*(?:(?!<\/embed>)<[^<]*)*<\/embed>/gi, '')
-    .replace(/\son\w+\s*=\s*(["']).*?\1/gi, '')
-    .replace(/\son\w+\s*=\s*[^\s>]+/gi, '')
-    .replace(/javascript:/gi, 'blocked:');
-}
-
 export const Readings: React.FC = () => {
   const { user, history, apiFetch, setUserCredits, addHistoryItem } = useApp();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const viewId = searchParams.get('view');
+  const [showHistory, setShowHistory] = useState(searchParams.get('historico') === '1');
+  const [readingDate, setReadingDate] = useState<string>(new Date().toISOString());
 
   const [activeReading, setActiveReading] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [readingResult, setReadingResult] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
+  const [activeTitle, setActiveTitle] = useState('Leitura Espiritual');
 
   // Question / Context for the oracle
   const [question, setQuestion] = useState('');
@@ -61,6 +54,11 @@ export const Readings: React.FC = () => {
 
   const idempotencyKeyRef = useRef<string>(generateClientUUID());
 
+  // Os botões ficam lá embaixo na lista: sobe para a pessoa ver o andamento, a leitura ou o aviso.
+  useEffect(() => {
+    if (isLoading || readingResult || errorMsg) window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [isLoading, readingResult, errorMsg]);
+
   // If viewing a history item, load it.
   // Do not clear a newly generated reading when history changes.
   useEffect(() => {
@@ -69,7 +67,9 @@ export const Readings: React.FC = () => {
       if (item) {
         setReadingResult(item.content);
         setActiveReading(item.type);
-      }
+        setActiveTitle(item.title);
+        setReadingDate(item.date);
+        }
     }
   }, [viewId, history]);
 
@@ -211,10 +211,14 @@ export const Readings: React.FC = () => {
     setErrorMsg('');
 
     if (user.credits < cost) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
       setErrorMsg(INSUFFICIENT_CREDITS_MESSAGE);
       return;
     }
-
+    if (hasSpecificPerson && !specificPersonName.trim()) {
+      setErrorMsg('Escreva o nome da pessoa, ou desmarque a opção de pessoa específica.');
+      return;
+    }
     setIsLoading(true);
     try {
       const res = await apiFetch('/api/reading', {
@@ -228,7 +232,7 @@ export const Readings: React.FC = () => {
             birthTime: user.birthTime,
             timezone: user.timezone || 'America/Sao_Paulo'
           },
-          specificName: hasSpecificPerson ? specificPersonName : undefined,
+          specificName: hasSpecificPerson ? specificPersonName.trim() : undefined,
           specificDate: hasSpecificPerson ? specificPersonDate : undefined,
           relationshipContext: hasSpecificPerson ? specificPersonRelationship : undefined,
           participantRelation: hasSpecificPerson ? specificPersonRelationship : undefined,
@@ -263,28 +267,33 @@ export const Readings: React.FC = () => {
         setUserCredits(data.newCreditsBalance);
       }
 
-      const title = oracleOptions.find(o => o.id === type)?.title || 'Oráculo';
+      // Se a tentativa anterior já tinha terminado, volta aquela leitura: usa o tipo que veio.
+      const doneType: string = data.type || type;
+      const title = oracleOptions.find(o => o.id === doneType)?.title || 'Oráculo';
+      const date = data.readingRecord?.createdAt || new Date().toISOString();
       addHistoryItem({
-        id: `h_${Date.now()}`,
+        id: data.readingRecord?.id || `h_${Date.now()}`,
         userId: user.uid,
-        type,
+        type: doneType,
         title,
-        date: new Date().toISOString(),
+        question: question.trim() || undefined,
+        date,
         content: data.reading,
         creditsUsed: cost,
       });
 
       setReadingResult(data.reading);
-      setActiveReading(type);
+      setActiveReading(doneType);
+      setActiveTitle(title);
+      setReadingDate(date);
     } catch (err: any) {
-      setErrorMsg(err.message || 'Falha ao consultar os oráculos sagrados. Seus créditos foram preservados.');
+      setErrorMsg(err.message || 'Falha ao consultar os oráculos sagrados. Tente novamente.');
     } finally {
       setIsLoading(false);
     }
   };
 
   const handlePrint = () => {
-    const activeTitle = oracleOptions.find(o => o.id === activeReading)?.title || 'Leitura Espiritual';
     const printContent = `
       <html>
         <head>
@@ -352,7 +361,7 @@ export const Readings: React.FC = () => {
             <p>Relatório de Orientação, Oráculos e Autoconhecimento</p>
             <div style="margin-top: 60px; font-size: 13px;">
               <p>Consulente: <strong>${escapeHtml(user?.fullName || 'Consulente')}</strong></p>
-              <p>Data de Emissão: <strong>${new Date().toLocaleDateString('pt-BR')}</strong></p>
+              <p>Data da Consulta: <strong>${new Date(readingDate).toLocaleDateString('pt-BR')}</strong></p>
               <p>Código de Autenticação: <strong>ZP-${Math.floor(100000 + Math.random() * 900000)}</strong></p>
             </div>
           </div>
@@ -364,7 +373,7 @@ export const Readings: React.FC = () => {
                 <th>Nome Completo</th>
                 <td>${escapeHtml(user?.fullName || '')}</td>
                 <th>Data de Nascimento</th>
-                <td>${escapeHtml(user?.birthDate || '')}</td>
+                <td>${escapeHtml(formatBirthDate(user?.birthDate))}</td>
               </tr>
               <tr>
                 <th>Hora de Nascimento</th>
@@ -377,14 +386,14 @@ export const Readings: React.FC = () => {
                 <th>Pessoa Consultada</th>
                 <td>${escapeHtml(specificPersonName)}</td>
                 <th>Nascimento Pessoa</th>
-                <td>${escapeHtml(specificPersonDate || 'Não informada')}</td>
+                <td>${escapeHtml(formatBirthDate(specificPersonDate) || 'Não informada')}</td>
               </tr>
               ` : ''}
             </table>
 
             <h3>${escapeHtml(activeTitle.toUpperCase())}</h3>
             <div style="margin-top: 20px;">
-              ${sanitizeHtmlForPrint(readingResult || '')}
+              ${readingToPrintHtml(readingResult || '')}
             </div>
 
             <div class="footer">
@@ -486,7 +495,7 @@ export const Readings: React.FC = () => {
               <h2 className="font-serif text-xl md:text-2xl font-bold text-[#D4AF37] mt-1 uppercase tracking-wider">
                 Revelação do Oráculo Sagrado
               </h2>
-              <span className="text-[10px] font-mono text-gray-400">Canalizado em {new Date().toLocaleDateString('pt-BR')}</span>
+              <span className="text-[10px] font-mono text-gray-400">{activeTitle} · {new Date(readingDate).toLocaleDateString('pt-BR')}</span>
             </div>
 
             {/* Structured reading output without dangerouslySetInnerHTML */}
@@ -518,6 +527,35 @@ export const Readings: React.FC = () => {
             </p>
           </div>
 
+          {history.length > 0 && (
+            <div id="readings_history" className="mx-auto mb-6 max-w-xl rounded-xl border border-[#D4AF37]/30 bg-black/60">
+              <button
+                type="button"
+                onClick={() => setShowHistory((v) => !v)}
+                aria-expanded={showHistory}
+                className="flex min-h-[48px] w-full items-center justify-between px-4 text-sm font-bold text-[#F5D67A] cursor-pointer"
+              >
+                <span className="flex items-center gap-2"><FileText className="h-4 w-4" /> Minhas consultas ({history.length})</span>
+                <ChevronRight className={`h-4 w-4 transition-transform ${showHistory ? 'rotate-90' : ''}`} />
+              </button>
+              {showHistory && (
+                <ul className="max-h-80 divide-y divide-white/10 overflow-y-auto border-t border-white/10">
+                  {history.map((h) => (
+                    <li key={h.id}>
+                      <button type="button" onClick={() => setSearchParams({ view: h.id })} className="w-full px-4 py-3 text-left hover:bg-white/5 cursor-pointer">
+                        <span className="flex items-baseline justify-between gap-3">
+                          <strong className="text-sm text-white">{h.title}</strong>
+                          <span className="shrink-0 text-xs tabular-nums text-gray-400">{new Date(h.date).toLocaleDateString('pt-BR')}</span>
+                        </span>
+                        {h.question && <span className="mt-0.5 block truncate text-xs text-gray-300">{h.question}</span>}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
           {/* Question / Context Input */}
           <div className="mb-6 max-w-xl mx-auto rounded-xl border border-gray-800 bg-black/60 p-4">
             <label className="block text-xs font-bold text-gray-200 mb-1 flex items-center justify-between">
@@ -527,6 +565,7 @@ export const Readings: React.FC = () => {
             <input
               id="oracle_question_input"
               type="text"
+              maxLength={2000}
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               placeholder="Ex: Como ficará minha sociedade com Carlos? Ou deixe em branco para consulta geral."
@@ -615,7 +654,7 @@ export const Readings: React.FC = () => {
           {errorMsg && (
             <div id="readings_error_alert" className="mb-6 mx-auto max-w-xl rounded-lg border border-red-500/50 bg-red-950/40 p-3 text-xs text-red-300 text-center flex items-center justify-center gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0 text-red-400" />
-              <span>{errorMsg}</span>
+              <span className="whitespace-pre-line">{errorMsg}</span>
             </div>
           )}
 

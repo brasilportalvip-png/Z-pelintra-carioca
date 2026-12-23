@@ -5,8 +5,6 @@ import {
   auth,
   db,
   isFirebaseConfigured,
-  OperationType,
-  handleFirestoreError,
 } from '../firebase/firebase.js';
 import {
   GoogleAuthProvider,
@@ -21,13 +19,11 @@ import {
   collection,
   doc,
   getDoc,
-  setDoc,
   query,
   where,
   getDocs,
-  deleteDoc,
   limit,
-  serverTimestamp,
+  orderBy,
 } from 'firebase/firestore';
 
 interface AppContextType {
@@ -99,58 +95,52 @@ function formatFirestoreDiary(id: string, raw: Record<string, any>): DiaryEntry 
   };
 }
 
-async function ensureGoogleUserProfile(firebaseUser: FirebaseUser): Promise<UserProfile> {
-  if (!db) {
-    throw new Error('Firebase Firestore não está inicializado.');
-  }
-  const userPath = `users/${firebaseUser.uid}`;
-  const userDocRef = doc(db, 'users', firebaseUser.uid);
-
-  let snap;
-  try {
-    snap = await getDoc(userDocRef);
-  } catch (error) {
-    handleFirestoreError(error, OperationType.GET, userPath);
-  }
-
-  if (snap.exists()) {
-    return formatFirestoreProfile(snap.data());
-  }
-
-  const nowIso = new Date().toISOString();
-  const payload = {
-    uid: firebaseUser.uid,
-    fullName: (firebaseUser.displayName || 'Consulente').slice(0, 160),
-    email: (firebaseUser.email || '').slice(0, 180),
-    phone: '',
-    birthDate: '',
-    birthTime: null,
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Sao_Paulo',
-    credits: 0,
-    isBlocked: false,
-    isVerified: Boolean(firebaseUser.emailVerified),
-    emailVerified: Boolean(firebaseUser.emailVerified),
-    phoneVerified: false,
-    mfaEnabled: false,
-    antiFraudScore: 0,
-    deviceFingerprint: 'web',
-    role: 'user' as const,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+/** Mensagem que a pessoa entende, no lugar dos códigos em inglês do Firebase. */
+function authMessage(err: any, fallback: string): string {
+  const messages: Record<string, string> = {
+    'auth/invalid-credential': 'E-mail ou senha incorretos.',
+    'auth/user-not-found': 'E-mail ou senha incorretos.',
+    'auth/wrong-password': 'E-mail ou senha incorretos.',
+    'auth/invalid-email': 'Este e-mail não é válido. Confira e tente de novo.',
+    'auth/user-disabled': 'Esta conta foi desativada. Fale com o suporte.',
+    'auth/too-many-requests': 'Muitas tentativas seguidas. Espere alguns minutos ou troque a senha em "Esqueceu a senha?".',
+    'auth/network-request-failed': 'Sem conexão com a internet. Verifique e tente de novo.',
+    'auth/popup-closed-by-user': 'Login com Google cancelado.',
+    'auth/cancelled-popup-request': 'Login com Google cancelado.',
+    'auth/popup-blocked': 'O navegador bloqueou a janela do Google. Permita pop-ups para entrar.',
+    'auth/unauthorized-domain': 'O login com Google ainda não está liberado para este endereço. Entre com e-mail e senha.',
+    'auth/operation-not-allowed': 'O login com Google está desligado agora. Entre com e-mail e senha.',
+    'auth/account-exists-with-different-credential': 'Este e-mail já tem conta com senha. Entre com e-mail e senha.',
   };
-
-  try {
-    await setDoc(userDocRef, payload);
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, userPath);
-  }
-
-  return {
-    ...payload,
-    createdAt: nowIso,
-    updatedAt: nowIso,
-  };
+  if (err?.code && messages[err.code]) return messages[err.code];
+  return err instanceof FriendlyError ? err.message : fallback;
 }
+class FriendlyError extends Error {}
+
+const BLOCKED_MESSAGE = 'Esta conta foi bloqueada por razões de segurança. Fale com o suporte.';
+
+/** Ficha da pessoa. Quem tem login e ainda não tem ficha ganha uma, criada pelo servidor. */
+async function loadOrCreateProfile(firebaseUser: FirebaseUser): Promise<UserProfile> {
+  if (!db) throw new FriendlyError('O banco de dados não está disponível agora.');
+  const snap = await getDoc(doc(db, 'users', firebaseUser.uid));
+  if (snap.exists()) return formatFirestoreProfile(snap.data());
+
+  const res = await fetch('/api/account?action=ensure_profile', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await firebaseUser.getIdToken()}` },
+    body: '{}',
+  });
+  const result = await res.json().catch(() => ({}));
+  if (!res.ok || !result.profile) throw new FriendlyError(result.error || 'Não foi possível abrir seu cadastro agora. Tente de novo.');
+  return formatFirestoreProfile(result.profile);
+}
+
+const HISTORY_LIMIT = 50;
+const readingTitle = (id: string, data: Record<string, any>): string => {
+  if (id.startsWith('read_love_') || data.spreadType === 'love_synastry') return 'Compatibilidade Amorosa';
+  if (id.startsWith('read_chat_')) return 'Conversa no chat';
+  return ORACLE_TITLES[data.oracleType] || 'Consulta';
+};
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -200,56 +190,42 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return;
     }
 
-    // 1. Load History (bounded query)
+    // 1. As consultas mais recentes primeiro
+    const mine = [where('uid', '==', uid)];
+    const readings = collection(db, 'readings');
     try {
-      const histSnap = await getDocs(
-        query(collection(db, 'readings'), where('uid', '==', uid), limit(50))
+      const snap = await getDocs(query(readings, ...mine, orderBy('createdAt', 'desc'), limit(HISTORY_LIMIT)))
+        .catch(() => getDocs(query(readings, ...mine, limit(200)))); // banco sem índice: ordena aqui
+      setHistory(
+        snap.docs
+          .map((d): ReadingHistory => {
+            const data = d.data();
+            return {
+              id: d.id,
+              userId: uid,
+              type: data.oracleType || 'tarot',
+              title: readingTitle(d.id, data),
+              question: String(data.question || '').startsWith('Consulta geral aos oráculos') ? undefined : data.question,
+              date: data.createdAt || new Date().toISOString(),
+              content: data.interpretationHtml,
+              creditsUsed: data.creditCost ?? 0,
+            };
+          })
+          .sort((a, b) => b.date.localeCompare(a.date))
+          .slice(0, HISTORY_LIMIT)
       );
-      if (!histSnap.empty) {
-        const list: ReadingHistory[] = histSnap.docs.map((d) => {
-          const data = d.data();
-          return {
-            id: d.id,
-            userId: uid,
-            type: data.oracleType || 'tarot',
-            title: ORACLE_TITLES[data.oracleType] || 'Consulta',
-            date: data.createdAt || new Date().toISOString(),
-            content: data.interpretationHtml,
-            creditsUsed: data.creditCost || 1,
-            readingRecord: data as any,
-          };
-        });
-        setHistory(list);
-      } else {
-        setHistory([]);
-      }
     } catch (error) {
-      try {
-        handleFirestoreError(error, OperationType.LIST, 'readings');
-      } catch {
-        setHistory([]);
-      }
+      console.warn('[AppContext] history failed:', error);
+      setHistory([]);
     }
 
-    // 2. Load Diary (bounded query)
+    // 2. Diário, do mais novo para o mais antigo
     try {
-      const diarySnap = await getDocs(
-        query(collection(db, 'diary'), where('userId', '==', uid), limit(50))
-      );
-      if (!diarySnap.empty) {
-        const list: DiaryEntry[] = diarySnap.docs.map((d) =>
-          formatFirestoreDiary(d.id, d.data())
-        );
-        setDiary(list);
-      } else {
-        setDiary([]);
-      }
+      const snap = await getDocs(query(collection(db, 'diary'), where('userId', '==', uid), limit(300)));
+      setDiary(snap.docs.map((d) => formatFirestoreDiary(d.id, d.data())).sort((a, b) => String(b.date).localeCompare(String(a.date))));
     } catch (error) {
-      try {
-        handleFirestoreError(error, OperationType.LIST, 'diary');
-      } catch {
-        setDiary([]);
-      }
+      console.warn('[AppContext] diary failed:', error);
+      setDiary([]);
     }
   }, []);
 
@@ -263,16 +239,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return;
     }
 
-    const activeDb = db;
+    const activeAuth = auth;
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
         try {
-          const userDocRef = doc(activeDb, 'users', firebaseUser.uid);
-          const snap = await getDoc(userDocRef);
+          const snap = await getDoc(doc(db!, 'users', firebaseUser.uid));
           if (snap.exists()) {
             const profile = formatFirestoreProfile(snap.data());
-            setUser(profile);
-            await loadUserData(profile.uid);
+            if (profile.isBlocked) {
+              await signOut(activeAuth);
+            } else {
+              setUser(profile);
+              // A tela abre já; histórico e diário chegam em seguida.
+              void loadUserData(profile.uid);
+            }
           }
         } catch (err) {
           console.warn('[AppContext] Firestore getDoc failed on auth state change:', err);
@@ -305,9 +285,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         body: JSON.stringify(data),
       });
 
-      const result = await res.json();
-      if (!res.ok) {
-        throw new Error(result.error || 'Falha ao realizar cadastro.');
+      const result = await res.json().catch(() => ({}));
+      if (!res.ok || !result.user) {
+        throw new Error(result.error || 'Não foi possível criar a conta agora. Tente de novo em um minuto.');
       }
 
       const newUser: UserProfile = result.user;
@@ -317,15 +297,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           await signInWithEmailAndPassword(auth, data.email.trim(), data.password);
         } catch (authErr) {
           console.warn('[AppContext] Client auto-login after register failed:', authErr);
+          throw new Error('Sua conta foi criada! Agora entre com o e-mail e a senha que você escolheu.');
         }
       }
 
       setUser(newUser);
-      await loadUserData(newUser.uid);
+      void loadUserData(newUser.uid);
       return newUser;
     } finally {
       setIsAuthenticating(false);
     }
+  };
+
+  const openSession = async (firebaseUser: FirebaseUser): Promise<UserProfile> => {
+    const profile = await loadOrCreateProfile(firebaseUser);
+    if (profile.isBlocked) {
+      if (auth) await signOut(auth);
+      throw new FriendlyError(BLOCKED_MESSAGE);
+    }
+    setUser(profile);
+    void loadUserData(profile.uid);
+    return profile;
   };
 
   const login = async (email: string, password: string): Promise<UserProfile> => {
@@ -335,34 +327,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setIsAuthenticating(true);
     try {
       const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
-      const userPath = `users/${cred.user.uid}`;
-      const userDocRef = doc(db, 'users', cred.user.uid);
-      let snap;
-      try {
-        snap = await getDoc(userDocRef);
-      } catch (error) {
-        handleFirestoreError(error, OperationType.GET, userPath);
-      }
-
-      if (!snap.exists()) {
-        throw new Error('Perfil de usuário não encontrado no Firestore. Contate o suporte.');
-      }
-
-      const loggedUser = formatFirestoreProfile(snap.data());
-
-      if (loggedUser.isBlocked) {
-        await signOut(auth);
-        throw new Error('Esta conta foi bloqueada por razões de segurança.');
-      }
-
-      setUser(loggedUser);
-      await loadUserData(loggedUser.uid);
-      return loggedUser;
+      return await openSession(cred.user);
     } catch (err: any) {
-      if (err.code === 'auth/invalid-credential' || err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password') {
-        throw new Error('E-mail ou senha incorretos.');
-      }
-      throw new Error(err.message || 'Falha ao autenticar.');
+      throw new Error(authMessage(err, 'Não foi possível entrar agora. Tente de novo em um minuto.'));
     } finally {
       setIsAuthenticating(false);
     }
@@ -377,24 +344,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: 'select_account' });
       const cred = await signInWithPopup(auth, provider);
-      const loggedUser = await ensureGoogleUserProfile(cred.user);
-
-      if (loggedUser.isBlocked) {
-        await signOut(auth);
-        throw new Error('Esta conta foi bloqueada por razões de segurança.');
-      }
-
-      setUser(loggedUser);
-      await loadUserData(loggedUser.uid);
-      return loggedUser;
+      return await openSession(cred.user);
     } catch (err: any) {
-      if (err?.code === 'auth/popup-closed-by-user') {
-        throw new Error('Login com Google cancelado.');
-      }
-      if (err?.code === 'auth/popup-blocked') {
-        throw new Error('O navegador bloqueou a janela do Google. Permita pop-ups para entrar.');
-      }
-      throw new Error(err?.message || 'Falha ao entrar com Google.');
+      throw new Error(authMessage(err, 'Não foi possível entrar com Google agora. Tente de novo em um minuto.'));
     } finally {
       setIsAuthenticating(false);
     }
@@ -433,68 +385,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       throw new Error('Firebase de Zé Pelintra Carioca ainda não configurado neste ambiente.');
     }
     if (!email) throw new Error('Por favor, informe seu e-mail cadastrado.');
-    await sendPasswordResetEmail(auth, email.trim());
+    try {
+      await sendPasswordResetEmail(auth, email.trim());
+    } catch (err: any) {
+      // Não revela se o e-mail existe.
+      if (err?.code !== 'auth/user-not-found') throw new Error(authMessage(err, 'Não foi possível enviar o e-mail agora. Tente de novo.'));
+    }
   };
 
   const setUserCredits = (credits: number) => {
-    if (!user) return;
-    setUser({ ...user, credits });
+    setUser((prev) => (prev ? { ...prev, credits } : prev));
   };
 
   const addHistoryItem = (item: ReadingHistory) => {
-    setHistory((prev) => [item, ...prev]);
+    setHistory((prev) => [item, ...prev.filter((h) => h.id !== item.id)]);
+  };
+
+  const diaryRequest = async (action: string, body: unknown) => {
+    const res = await apiFetch(`/api/account?action=${action}`, { method: 'POST', body: JSON.stringify(body) });
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(result.error || 'Não foi possível salvar agora. Seu texto continua aqui: tente de novo.');
+    return result;
   };
 
   const addDiaryEntry = async (title: string, content: string, category: DiaryEntry['category']) => {
-    if (!user) return;
-    const trimmedTitle = title.trim().slice(0, 200);
-    const trimmedContent = content.trim().slice(0, 10000);
-    if (!trimmedTitle || !trimmedContent) return;
-
-    const entryId = `diary_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-    const nowIso = new Date().toISOString();
-    const newEntry: DiaryEntry = {
-      id: entryId,
-      userId: user.uid,
-      title: trimmedTitle,
-      content: trimmedContent,
-      category,
-      date: nowIso,
-      createdAt: nowIso,
-    };
-
-    setDiary((prev) => [newEntry, ...prev]);
-
-    if (db && auth?.currentUser) {
-      const entryPath = `diary/${entryId}`;
-      try {
-        await setDoc(doc(db, 'diary', entryId), {
-          id: entryId,
-          userId: user.uid,
-          title: trimmedTitle,
-          content: trimmedContent,
-          category,
-          date: nowIso,
-          createdAt: serverTimestamp(),
-        });
-      } catch (error) {
-        handleFirestoreError(error, OperationType.CREATE, entryPath);
-      }
-    }
+    const { entry } = await diaryRequest('diary_add', { title, content, category });
+    setDiary((prev) => [entry, ...prev]);
   };
 
   const deleteDiaryEntry = async (id: string) => {
-    if (!user) return;
+    await diaryRequest('diary_delete', { id });
     setDiary((prev) => prev.filter((d) => d.id !== id));
-
-    if (db && auth?.currentUser) {
-      const entryPath = `diary/${id}`;
-      try {
-        await deleteDoc(doc(db, 'diary', id));
-      } catch (error) {
-        handleFirestoreError(error, OperationType.DELETE, entryPath);
-      }
-    }
   };
 
   return (

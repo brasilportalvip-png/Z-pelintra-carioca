@@ -21,6 +21,9 @@ export const Auth: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const tabParam = searchParams.get('tab') || 'login';
+  // Volta para a página que a pessoa queria abrir (só endereços do próprio site).
+  const nextParam = searchParams.get('next') || '';
+  const nextPath = /^\/(?![/\\])/.test(nextParam) && !nextParam.startsWith('/auth') ? nextParam : '/chat';
 
   const [activeTab, setActiveTab] = useState<'login' | 'register'>(
     tabParam === 'register' ? 'register' : 'login'
@@ -51,9 +54,9 @@ export const Auth: React.FC = () => {
 
   useEffect(() => {
     if (user) {
-      navigate('/chat');
+      navigate(nextPath, { replace: true });
     }
-  }, [user, navigate]);
+  }, [user, navigate, nextPath]);
 
   useEffect(() => {
     setActiveTab(tabParam === 'register' ? 'register' : 'login');
@@ -90,7 +93,6 @@ export const Auth: React.FC = () => {
       });
 
       setSuccessMsg('Conta criada com sucesso! Abrindo a mesa de Zé Pelintra...');
-      setTimeout(() => navigate('/chat'), 1000);
     } catch (err: any) {
       setErrorMsg(err.message || 'Falha ao criar cadastro espiritual.');
     }
@@ -108,7 +110,6 @@ export const Auth: React.FC = () => {
 
     try {
       await login(loginEmail.trim(), loginPassword);
-      navigate('/chat');
     } catch (err: any) {
       setErrorMsg(err.message || 'Dados incorretos ou erro de autenticação.');
     }
@@ -119,7 +120,6 @@ export const Auth: React.FC = () => {
     setSuccessMsg('');
     try {
       await loginWithGoogle();
-      navigate('/chat');
     } catch (err: any) {
       setErrorMsg(err.message || 'Falha ao entrar com Google.');
     }
@@ -133,7 +133,7 @@ export const Auth: React.FC = () => {
     try {
       await resetPassword(resetEmail.trim());
       setShowResetModal(false);
-      setSuccessMsg('E-mail de redefinição de senha enviado com sucesso! Verifique sua caixa de entrada.');
+      setSuccessMsg('Se este e-mail tiver conta, o link para trocar a senha chega em alguns minutos. Veja também o spam.');
     } catch (err: any) {
       setErrorMsg(err.message || 'Falha ao enviar e-mail de recuperação.');
     } finally {
@@ -278,7 +278,7 @@ export const Auth: React.FC = () => {
               <button
                 id="btn_forgot_password"
                 type="button"
-                onClick={() => { setResetEmail(loginEmail); setShowResetModal(true); }}
+                onClick={() => { setErrorMsg(''); setResetEmail(loginEmail); setShowResetModal(true); }}
                 className="text-[#D4AF37] hover:underline cursor-pointer"
               >
                 Esqueceu a senha?
@@ -362,6 +362,8 @@ export const Auth: React.FC = () => {
                   <input
                     id="reg_birthdate_input"
                     type="date"
+                    min="1900-01-01"
+                    max={new Date().toISOString().slice(0, 10)}
                     value={birthDate}
                     onChange={(e) => setBirthDate(e.target.value)}
                     className="w-full rounded-md border border-gray-800 bg-gray-950 pl-8 pr-3 py-1.5 text-xs text-white focus:border-[#D4AF37] focus:outline-none"
@@ -466,6 +468,7 @@ export const Auth: React.FC = () => {
             <p className="text-xs text-gray-400 mb-4 leading-relaxed">
               Informe seu e-mail cadastrado para receber o link oficial de redefinição de senha enviado pelo Firebase.
             </p>
+            {errorMsg && <p role="alert" className="mb-3 text-xs text-red-300">{errorMsg}</p>}
             <form onSubmit={handlePasswordReset} className="space-y-4">
               <div>
                 <input

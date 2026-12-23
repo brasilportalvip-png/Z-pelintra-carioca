@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { requireAuth, type AuthenticatedRequest } from '../serverlib/middleware/auth.js';
 import { OracleReadingRequestSchema } from '../serverlib/validation/schemas.js';
-import { debitCredits, refundCredits } from '../serverlib/services/creditService.js';
+import { debitCredits, getUserCredits, refundCredits } from '../serverlib/services/creditService.js';
 import { executeGeminiWithFallback } from '../serverlib/services/geminiService.js';
 import { getTemporalContext } from '../src/oraculos/temporalEngine.js';
 import { classifyIntent } from '../src/oraculos/intentClassifier.js';
@@ -132,8 +132,9 @@ if (opCheck.status === 'completed') {
 
 if (opCheck.status === 'failed') {
   return res.status(409).json({
-    error: 'Esta tentativa anterior falhou e foi encerrada. Inicie uma nova consulta.',
+    error: 'A tentativa anterior não terminou e não ficou cobrada. Pode tentar de novo.',
     code: 'OPERATION_PREVIOUSLY_FAILED',
+    newCreditsBalance: await getUserCredits(user.uid).catch(() => user.credits),
   });
 }
 
@@ -402,7 +403,7 @@ ${spiritualSystemContext}${bookContext}
     });
   }
 
-  recordSpiritualEvent({
+  await recordSpiritualEvent({
     uid: user.uid,
     category: type,
     readingId: newReadingId,

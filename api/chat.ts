@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import { requireAuth, type AuthenticatedRequest } from '../serverlib/middleware/auth.js';
 import { ChatMessageSchema } from '../serverlib/validation/schemas.js';
 import { checkRateLimit } from '../serverlib/services/rateLimiter.js';
-import { debitCredits, refundCredits } from '../serverlib/services/creditService.js';
+import { debitCredits, getUserCredits, refundCredits } from '../serverlib/services/creditService.js';
 import { executeGeminiWithFallback } from '../serverlib/services/geminiService.js';
 import { getTemporalContext } from '../src/oraculos/temporalEngine.js';
 import { classifyIntent } from '../src/oraculos/intentClassifier.js';
@@ -39,14 +39,10 @@ export function classifyChatMessageType(message: string, historyLength: number =
 
   // Support / Account / Pricing questions
   if (
-    norm.includes('quanto custa') ||
-    norm.includes('comprar credito') ||
-    norm.includes('como funciona') ||
-    norm.includes('preço') ||
-    norm.includes('valor do credito') ||
-    norm.includes('politica de privacidade') ||
-    norm.includes('ajuda com a conta') ||
-    norm.includes('suporte')
+    /\b(quanto custa|comprar (mais )?creditos?|valor dos? creditos?|politica de privacidade|ajuda com a (minha )?conta)\b/.test(unaccented) ||
+    /\bprecos? (da|das|do|dos|de) (consultas?|creditos?|planos?|jogos?|site|app)\b|^(qual (e )?o )?precos?\W*$/.test(unaccented) ||
+    /^como funciona\W*$|\bcomo funcionam? (o |a |os |as )?(site|portal|app|aplicativo|creditos?|comprar|compra|pagamento|planos?|consultas?|chat|jogos?)\b/.test(unaccented) ||
+    /\b(preciso de|falar com o|contato do|quero|cade o) suporte\b|^suporte\W*$/.test(unaccented)
   ) {
     return 'SUPPORT';
   }
@@ -164,8 +160,9 @@ if (opCheck.status === 'completed') {
 
 if (opCheck.status === 'failed') {
   return res.status(409).json({
-    error: 'Esta tentativa anterior falhou e foi encerrada. Inicie uma nova consulta.',
+    error: 'A tentativa anterior não terminou e não ficou cobrada. Pode tentar de novo.',
     code: 'OPERATION_PREVIOUSLY_FAILED',
+    newCreditsBalance: await getUserCredits(user.uid).catch(() => user.credits),
   });
 }
 
@@ -323,7 +320,8 @@ ${spiritualContext.systemContext}${buildRecentConversation(history)}${bookContex
     };
     await saveOracleReading(readingRecord, idempotencyKey);
 
-    recordSpiritualEvent({
+    // Espera gravar: depois da resposta a Vercel congela a função e o registro se perderia.
+    await recordSpiritualEvent({
       uid: user.uid,
       category: intent.primaryCategory,
       summary: message.slice(0, 150),

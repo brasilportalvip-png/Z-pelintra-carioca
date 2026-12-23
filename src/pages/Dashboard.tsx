@@ -13,6 +13,7 @@ import {
   BookOpen,
   Gift,
   Library,
+  History,
 } from 'lucide-react';
 import { ZE_IMAGES } from '../data/zePelintra.js';
 
@@ -29,6 +30,7 @@ export const Dashboard: React.FC = () => {
     { to: '/pombagiras', title: 'Falange & Guardiões', desc: 'Malandros, Zé Pelintra e Pombagiras', icon: Users },
     { to: '/diary', title: 'Diário Espiritual', desc: 'Registre sonhos, sinais e experiências', icon: BookOpen },
     { to: '/library', title: 'Biblioteca', desc: 'Velas de 7 a 21 dias, ervas e fundamentos', icon: Library },
+    { to: '/readings?historico=1', title: 'Minhas consultas', desc: 'Reveja suas leituras e conversas anteriores', icon: History },
     { to: '/credits', title: 'Créditos & Planos', desc: 'Recarga via Mercado Pago e Tarot completo', icon: Coins },
   ];
 

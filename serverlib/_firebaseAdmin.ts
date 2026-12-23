@@ -51,6 +51,16 @@ function getCollectionStore(name: string) {
   return memoryStore.get(name)!;
 }
 
+function listDocs(store: Map<string, any>, order: [string, string] | undefined, n: number) {
+  let rows = [...store.entries()];
+  if (order) {
+    const [field, dir] = order;
+    rows = rows.filter(([, v]) => v?.[field] !== undefined).sort(([, a], [, b]) => String(a[field]).localeCompare(String(b[field])) * (dir === 'desc' ? -1 : 1));
+  }
+  const docs = rows.slice(0, n).map(([id, v]) => ({ id, data: () => v }));
+  return { empty: docs.length === 0, docs };
+}
+
 const testMockFirestore = {
   collection: (colName: string) => {
     const store = getCollectionStore(colName);
@@ -79,6 +89,10 @@ const testMockFirestore = {
           },
         };
       },
+      limit: (n: number) => ({ get: async () => listDocs(store, undefined, n) }),
+      orderBy: (field: string, dir?: string) => ({
+        limit: (n: number) => ({ get: async () => listDocs(store, [field, dir || 'asc'], n) }),
+      }),
       add: async (data: any) => {
         const id = 'doc_' + Math.random().toString(36).substring(2, 10);
         store.set(id, data);

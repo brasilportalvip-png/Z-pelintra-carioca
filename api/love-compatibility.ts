@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import crypto from 'crypto';
 import { requireAuth, type AuthenticatedRequest } from '../serverlib/middleware/auth.js';
-import { debitCredits, refundCredits } from '../serverlib/services/creditService.js';
+import { debitCredits, getUserCredits, refundCredits } from '../serverlib/services/creditService.js';
 import { executeGeminiWithFallback } from '../serverlib/services/geminiService.js';
 import { getTemporalContext } from '../src/oraculos/temporalEngine.js';
 import { classifyIntent } from '../src/oraculos/intentClassifier.js';
@@ -86,8 +86,9 @@ if (opCheck.status === 'completed') {
 
 if (opCheck.status === 'failed') {
   return res.status(409).json({
-    error: 'Esta tentativa anterior falhou e foi encerrada. Inicie uma nova comparação amorosa.',
+    error: 'A tentativa anterior não terminou e não ficou cobrada. Pode tentar de novo.',
     code: 'OPERATION_PREVIOUSLY_FAILED',
+    newCreditsBalance: await getUserCredits(user.uid).catch(() => user.credits),
   });
 }
 
@@ -122,8 +123,8 @@ if (opCheck.status === 'processing') {
   } catch (debitErr: any) {
     await failOperation(user.uid, idempotencyKey, debitErr.message || 'DEBIT_FAILED');
     return res.status(402).json({
-      error: debitErr.message || 'Falha ao debitar créditos para a sinastria.',
-      code: 'DEBIT_FAILED',
+      error: debitErr.message === 'INSUFFICIENT_CREDITS' ? INSUFFICIENT_CREDITS_MESSAGE : 'Falha ao debitar créditos para a sinastria. Nada foi cobrado.',
+      code: debitErr.message === 'INSUFFICIENT_CREDITS' ? 'INSUFFICIENT_CREDITS' : 'DEBIT_FAILED',
     });
   }
 
@@ -290,7 +291,7 @@ ${bookContext}
   }
 
   // 9. Record spiritual event with explicit romantic classification (Section 20 & 57)
-  recordSpiritualEvent({
+  await recordSpiritualEvent({
     uid: user.uid,
     category: 'amor',
     readingId,

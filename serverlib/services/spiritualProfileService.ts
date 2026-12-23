@@ -40,7 +40,7 @@ export function generateNatalSignature(natal: {
   }
 
   // "v2": perfis antigos são recalculados, porque o anjo da guarda saía errado.
-  const norm = `v3|${(natal.fullName || '').trim().toLowerCase()}|${iso}|${(natal.birthTime || '').trim()}`;
+  const norm = `v4|${(natal.fullName || '').trim().toLowerCase()}|${iso}|${(natal.birthTime || '').trim()}`;
   return crypto.createHash('sha256').update(norm).digest('hex');
 }
 

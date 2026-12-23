@@ -47,6 +47,10 @@ export default async function handler(req: Request, res: Response) {
     });
   }
 
+  if (canonicalBirthDate > new Date().toISOString().slice(0, 10)) {
+    return res.status(400).json({ error: 'A data de nascimento não pode estar no futuro.', code: 'INVALID_BIRTH_DATE' });
+  }
+
   try {
     // Check if email already registered in firestore
     const emailSnapshot = await firestore
@@ -111,6 +115,7 @@ export default async function handler(req: Request, res: Response) {
     };
 
     // Save user doc and credit ledger transactionally
+    try {
     await firestore.runTransaction(async (transaction: any) => {
       const userRef = firestore.collection('users').doc(uid);
       const ledgerId = `led_${crypto.randomUUID()}`;
@@ -129,7 +134,16 @@ export default async function handler(req: Request, res: Response) {
 
       transaction.set(userRef, newUser);
       transaction.set(ledgerRef, ledgerEntry);
+      // Marca as boas-vindas como dadas: a mesma conta nunca recebe duas vezes.
+      transaction.set(firestore.collection('credit_operations').doc(`welcome_${uid}`), {
+        uid, ledgerId, amount: INITIAL_CREDITS, newBalance: INITIAL_CREDITS, createdAt: newUser.createdAt,
+      });
     });
+    } catch (saveErr) {
+      // Sem a ficha, o login criado ficaria preso: "e-mail já cadastrado" e sem conseguir entrar.
+      if (typeof adminAuth.deleteUser === 'function') await adminAuth.deleteUser(uid).catch(() => {});
+      throw saveErr;
+    }
 
     logger.info('User successfully registered with real Firebase Auth UID', { uid, email: normalizedEmail, ip: clientIp });
 

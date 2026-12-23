@@ -52,7 +52,7 @@ export const TermsOfService: React.FC = () => {
           <section>
             <h2 className="font-serif text-base font-bold text-[#D4AF37] mb-2">2. Sistema de Créditos, Pagamentos e LivePix</h2>
             <ul className="list-disc pl-5 space-y-1">
-              <li>Cada consulta oracular paga (Chat, Tarot, Baralho Cigano, Baralho Tradicional, Búzios, Moedas, Dados, Odù Ifá, Numerologia, Cabala, Astrologia ou Compatibilidade Amorosa) consome exatamente 5 créditos. Saudações e dúvidas de suporte consomem 0 créditos.</li>
+              <li>Cada consulta oracular paga (Chat, Tarot, Baralho Cigano, Baralho Tradicional, Búzios, Moedas, Dados, Odù Ifá, Numerologia, Cabala, Astrologia, Ifá dos 256 Odùs, Búzios Completo, 22 Letras da Cabala, 72 Anjos, 72 Daimons, Lua e Céu de Agora ou Compatibilidade Amorosa) consome exatamente 5 créditos. Saudações e dúvidas de suporte consomem 0 créditos.</li>
               <li>A aquisição de créditos é realizada através de pacotes pré-pagos seguros processados pelo Mercado Pago com confirmação server-side.</li>
               <li>Agrados via LivePix (<code>livepix.gg/portalvipbrasil</code>) são <strong>100% voluntários e opcionais</strong>: não desbloqueiam créditos e não garantem proteção, amor ou resultados espirituais.</li>
               <li>No chat interativo, caso a inteligência artificial sofra falha técnica total e não possa responder, o sistema efetua o estorno automático integral dos 5 créditos debitados.</li>

@@ -1,9 +1,10 @@
 import type { Request, Response } from 'express';
-import { requireAuth, type AuthenticatedRequest } from '../serverlib/middleware/auth.js';
-import { CompleteProfileSchema, DeleteAccountSchema } from '../serverlib/validation/schemas.js';
+import { requireAuth, verifyUserToken, type AuthenticatedRequest } from '../serverlib/middleware/auth.js';
+import { CompleteProfileSchema, DeleteAccountSchema, DiaryEntrySchema } from '../serverlib/validation/schemas.js';
 import { firestore, adminAuth } from '../serverlib/_firebaseAdmin.js';
 import { logger } from '../serverlib/services/logger.js';
-import { clearRateLimitForUid } from '../serverlib/services/rateLimiter.js';
+import { SPECIAL_ORDERS } from '../serverlib/services/specialPlanService.js';
+import { checkRateLimit, clearRateLimitForUid } from '../serverlib/services/rateLimiter.js';
 import { INITIAL_CREDITS } from '../src/config/pricing.js';
 import { parseAndValidateDate } from '../src/utils/dateNormalizer.js';
 import type { CreditLedgerEntry } from '../src/types/spiritual.js';
@@ -69,8 +70,60 @@ async function completeProfile(uid: string, body: unknown, res: Response) {
   return res.status(200).json({ profile: { ...natal, credits } });
 }
 
+/**
+ * Cria a ficha de quem já tem login mas ainda não tem cadastro (primeira entrada com
+ * Google, ou cadastro que caiu no meio). Nasce sem créditos e sem data: o próximo
+ * passo é a tela de completar cadastro, que dá as boas-vindas.
+ */
+async function ensureProfile(req: Request, res: Response) {
+  const token = await verifyUserToken(req.headers['authorization']);
+  if (!token) return res.status(401).json({ error: 'Entre de novo na sua conta.', code: 'AUTH_REQUIRED' });
+  if (!firestore) return res.status(503).json({ error: 'Serviço indisponível agora.', code: 'SERVICE_UNAVAILABLE' });
+
+  const account = typeof adminAuth?.getUser === 'function' ? await adminAuth.getUser(token.uid).catch(() => null) : null;
+  const ref = firestore.collection('users').doc(token.uid);
+  const profile = await firestore.runTransaction(async (transaction: any) => {
+    const doc = await transaction.get(ref);
+    if (doc.exists) return doc.data();
+    const now = new Date().toISOString();
+    const verified = Boolean(account?.emailVerified);
+    const fresh = {
+      uid: token.uid,
+      fullName: String(account?.displayName || 'Consulente').slice(0, 150),
+      email: String(account?.email || token.email || '').toLowerCase().slice(0, 180),
+      phone: '',
+      birthDate: '',
+      birthTime: null,
+      timezone: 'America/Sao_Paulo',
+      credits: 0,
+      isBlocked: false,
+      isVerified: verified,
+      emailVerified: verified,
+      phoneVerified: false,
+      mfaEnabled: false,
+      antiFraudScore: 0,
+      deviceFingerprint: 'web',
+      role: 'user',
+      createdAt: now,
+      updatedAt: now,
+    };
+    transaction.set(ref, fresh);
+    return fresh;
+  });
+  return res.status(200).json({ profile });
+}
+
 export default async function handler(req: Request, res: Response) {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+
+  if (req.method === 'POST' && req.query?.action === 'ensure_profile') {
+    try {
+      return await ensureProfile(req, res);
+    } catch (err) {
+      logger.error('Could not create missing profile', err);
+      return res.status(500).json({ error: 'Não foi possível abrir seu cadastro agora. Tente de novo em um minuto.' });
+    }
+  }
 
   const authReq = req as AuthenticatedRequest;
   const isAuthed = await requireAuth(authReq, res);
@@ -103,6 +156,12 @@ export default async function handler(req: Request, res: Response) {
           createdAt: o.createdAt,
         };
       });
+
+      const specialSnap = await firestore.collection(SPECIAL_ORDERS).where('uid', '==', user.uid).get();
+      for (const d of specialSnap.docs) {
+        const o = d.data();
+        orders.push({ orderId: o.orderId, planName: o.planName, expectedAmount: o.expectedAmount, currency: o.currency, status: o.status, createdAt: o.createdAt });
+      }
 
       let spiritualProfile = null;
       try {
@@ -141,6 +200,29 @@ export default async function handler(req: Request, res: Response) {
 
     if (action === 'complete_profile' && req.method === 'POST') {
       return await completeProfile(user.uid, req.body, res);
+    }
+
+    // O diário passa pelo servidor: as regras do banco só aceitam gravação de e-mail
+    // verificado, e quem se cadastra com senha não recebe e-mail de verificação.
+    if (action === 'diary_add' && req.method === 'POST') {
+      const limit = await checkRateLimit(`diary_${user.uid}`, 20, 60_000);
+      if (!limit.allowed) return res.status(429).json({ error: 'Muitos registros seguidos. Aguarde um minuto.' });
+      const parsed = DiaryEntrySchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: 'Preencha o título e o relato (até 10 mil letras).' });
+      const now = new Date().toISOString();
+      const entry = { id: `diary_${crypto.randomUUID()}`, userId: user.uid, ...parsed.data, date: now, createdAt: now };
+      await firestore.collection('diary').doc(entry.id).set(entry);
+      return res.status(200).json({ entry });
+    }
+
+    if (action === 'diary_delete' && req.method === 'POST') {
+      const id = String(req.body?.id || '');
+      if (!/^[a-zA-Z0-9_-]{1,128}$/.test(id)) return res.status(400).json({ error: 'Registro inválido.' });
+      const ref = firestore.collection('diary').doc(id);
+      const doc = await ref.get();
+      if (doc.exists && doc.data()?.userId !== user.uid) return res.status(404).json({ error: 'Registro não encontrado.' });
+      if (doc.exists) await ref.delete();
+      return res.status(200).json({ deleted: true });
     }
 
     if (action === 'delete_account' && req.method === 'POST') {
@@ -204,7 +286,8 @@ export default async function handler(req: Request, res: Response) {
       // 4. True anonymization of tax/financial records (Art. 16, I e II da LGPD):
       // Retain financial ledger entries strictly for tax compliance, but detach the user UID and PII irreversibly.
       const paymentDocs = await firestore.collection('payment_orders').where('uid', '==', user.uid).get();
-      for (const p of paymentDocs.docs) {
+      const specialDocs = await firestore.collection(SPECIAL_ORDERS).where('uid', '==', user.uid).get();
+      for (const p of [...paymentDocs.docs, ...specialDocs.docs]) {
         await p.ref.set({
           uid: '[TITULAR_EXCLUIDO_LGPD]',
           userEmail: '[anonimizado@lgpd.invalid]',

@@ -12,12 +12,34 @@ export const Diary: React.FC = () => {
   const [category, setCategory] = useState<DiaryEntry['category']>('sonho');
   const [showForm, setShowForm] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim() || !content.trim()) return;
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
-    addDiaryEntry(title, content, category);
-    
+  const handleDelete = async (id: string) => {
+    if (!window.confirm('Apagar este relato? Não dá para desfazer.')) return;
+    setError('');
+    try {
+      await deleteDiaryEntry(id);
+    } catch (err: any) {
+      setError(err?.message || 'Não foi possível apagar agora.');
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!title.trim() || !content.trim() || saving) return;
+
+    setError('');
+    setSaving(true);
+    try {
+      await addDiaryEntry(title, content, category);
+    } catch (err: any) {
+      setError(err?.message || 'Não foi possível salvar agora. Tente de novo.');
+      return;
+    } finally {
+      setSaving(false);
+    }
+
     // Reset Form
     setTitle('');
     setContent('');
@@ -62,6 +84,13 @@ export const Diary: React.FC = () => {
         </button>
       </div>
 
+      {error && (
+        <div role="alert" className="mb-6 flex items-center gap-2 rounded-lg border border-red-500/50 bg-red-950/40 p-3 text-sm text-red-200">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
       {/* NEW ENTRY FORM */}
       {showForm && (
         <motion.div
@@ -78,6 +107,7 @@ export const Diary: React.FC = () => {
                   id="diary_title"
                   type="text"
                   placeholder="Ex: Sonho com Zé Pelintra na Lapa / Sinal de caminho aberto"
+                  maxLength={200}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   className="w-full rounded-md border border-gray-800 bg-gray-950 px-3 py-1.5 text-xs text-white focus:border-[#D4AF37] focus:outline-none"
@@ -107,6 +137,7 @@ export const Diary: React.FC = () => {
                 id="diary_content"
                 rows={4}
                 placeholder="Descreva detalhadamente o que sentiu, as cores, os sons ou o mistério que vivenciou..."
+                maxLength={10000}
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 className="w-full rounded-md border border-gray-800 bg-gray-950 px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-[#D4AF37] focus:outline-none"
@@ -126,9 +157,10 @@ export const Diary: React.FC = () => {
               <button
                 id="btn_save_diary_entry"
                 type="submit"
+                disabled={saving}
                 className="px-5 py-1.5 rounded bg-gradient-to-r from-red-800 to-red-650 hover:from-red-700 hover:to-red-600 text-xs font-bold uppercase text-white shadow"
               >
-                Salvar no Diário
+                {saving ? 'Salvando...' : 'Salvar no Diário'}
               </button>
             </div>
           </form>
@@ -174,7 +206,7 @@ export const Diary: React.FC = () => {
               <div className="mt-5 pt-3 border-t border-gray-900 flex justify-end">
                 <button
                   id={`btn_delete_diary_${entry.id}`}
-                  onClick={() => deleteDiaryEntry(entry.id)}
+                  onClick={() => void handleDelete(entry.id)}
                   title="Excluir relato"
                   className="flex items-center gap-1 text-[10px] uppercase font-bold tracking-wider text-red-400 hover:text-red-300 cursor-pointer"
                 >

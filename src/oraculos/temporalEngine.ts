@@ -46,7 +46,7 @@ export function getTemporalContext(
   const day = findPart('day');
   const month = findPart('month');
   const year = findPart('year');
-  const hour = parseInt(findPart('hour') || '12', 10);
+  const hour = parseInt(findPart('hour') || '12', 10) % 24; // meia-noite pode vir como 24
   const minute = findPart('minute');
   const weekday = findPart('weekday');
 
@@ -84,6 +84,9 @@ export function getTemporalContext(
     return `${d}/${m}/${y}`;
   };
 
+  // Dia da semana da pessoa, não o do servidor (que está em UTC).
+  const localDay = (new Date(`${year}-${month}-${day}T12:00:00Z`).getUTCDay() + 6) % 7;
+
   return {
     referenceIso: referenceDate.toISOString(),
     userTimezone: validTimezone,
@@ -96,8 +99,8 @@ export function getTemporalContext(
       hoje: userFormattedDate,
       amanha: formatDateOffset(1),
       ontem: formatDateOffset(-1),
-      inicioSemana: formatDateOffset(-((referenceDate.getDay() + 6) % 7)),
-      fimSemana: formatDateOffset(6 - ((referenceDate.getDay() + 6) % 7)),
+      inicioSemana: formatDateOffset(-localDay),
+      fimSemana: formatDateOffset(6 - localDay),
     },
   };
 }

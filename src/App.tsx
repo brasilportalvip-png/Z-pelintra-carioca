@@ -1,4 +1,4 @@
-import React, { lazy, Suspense } from 'react';
+import React, { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, Link } from 'react-router-dom';
 import { AppProvider, useApp } from './contexts/AppContext.js';
 import { BackgroundEffects } from './components/BackgroundEffects.js';
@@ -30,16 +30,20 @@ const Dashboard = lazy(() => import('./pages/Dashboard.js').then((m) => ({ defau
 const KnowledgeBrain = lazy(() => import('./pages/KnowledgeBrain.js').then((m) => ({ default: m.KnowledgeBrain })));
 
 const PrivateRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user } = useApp();
-  if (!user) return <Navigate to="/auth?tab=login" replace />;
+  const { user, authReady } = useApp();
+  const { pathname, search } = useLocation();
+  // Ao abrir ou recarregar, o login leva um instante para voltar: espera antes de mandar entrar.
+  if (!authReady) return <LoadingFallback />;
+  if (!user) return <Navigate to={`/auth?tab=login&next=${encodeURIComponent(pathname + search)}`} replace />;
   // Conta criada pelo Google: os oráculos precisam da data de nascimento.
   return user.birthDate ? <>{children}</> : <CompleteProfile />;
 };
 
 const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user } = useApp();
-  const isAdmin = user && user.role === 'admin';
-  return user && isAdmin ? <>{children}</> : <Navigate to="/chat" replace />;
+  const { user, authReady } = useApp();
+  if (!authReady) return <LoadingFallback />;
+  if (!user) return <Navigate to="/auth?tab=login&next=%2Fadmin" replace />;
+  return user.role === 'admin' ? <>{children}</> : <Navigate to="/chat" replace />;
 };
 
 function LoadingFallback() {
@@ -53,6 +57,11 @@ function LoadingFallback() {
 function AppContent() {
   const location = useLocation();
   const isChat = location.pathname === '/chat';
+
+  // Cada página abre do começo, não na altura em que a anterior estava.
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }, [location.pathname]);
 
   return (
     <div className="relative min-h-screen font-sans antialiased text-white selection:bg-red-800 selection:text-white flex flex-col justify-between overflow-x-hidden">

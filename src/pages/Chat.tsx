@@ -44,10 +44,10 @@ const newConversationId = () => `conv_${generateClientUUID()}`;
 let savedChat: { uid: string; messages: ChatMessage[]; conversationId: string } | null = null;
 
 const EMOTION_LABELS: Record<ZeEmotionKey, string> = {
-  sorrindo: 'De boa, só na escuta',
-  pensativo: 'Peraí que eu tô vendo aqui...',
-  prospero: 'Tá na mesa, parceiro',
-  brinde: 'Já é! Manda a próxima',
+  sorrindo: 'À sua disposição',
+  pensativo: 'Lendo a sua pergunta...',
+  prospero: 'Cartas na mesa',
+  brinde: 'Pode perguntar mais',
 };
 
 export const Chat: React.FC = () => {
@@ -103,14 +103,14 @@ export const Chat: React.FC = () => {
 
   const removeConversation = async (c: Conversation) => {
     await deleteHistoryItems(c.items.map((i) => i.id));
-    if (c.id === conversationId) startNew('Pronto, rasguei essa folha do caderno. Começa outra aí, na moral.');
+    if (c.id === conversationId) startNew('Pronto, conversa apagada. Quando quiser, comece outra.');
   };
 
   const deleteCurrent = async () => {
     const saved = groupConversations(history).find((c) => c.id === conversationId);
     try {
       if (saved) await removeConversation(saved);
-      else startNew('Pronto, mesa limpa. Manda a próxima.');
+      else startNew('Pronto, conversa apagada. Quando quiser, comece outra.');
     } catch (err: any) {
       setErrorMsg(err?.message || 'Não deu pra apagar agora. Tenta de novo.');
     } finally {
@@ -130,15 +130,15 @@ export const Chat: React.FC = () => {
       window.setTimeout(to, 900);
     };
     switch (command.type) {
-      case 'open': return go(`Já é! Tô te levando pra **${command.page.name}**. Tua conversa fica guardada aqui.`, () => navigate(command.page.path));
-      case 'new': return startNew('Folha nova no caderno. Fala aí, qual é a boa?');
-      case 'close': return go('Fechou, parceiro! A conversa ficou guardada em **Conversas**. Vai na fé.', () => { startNew(); navigate('/dashboard'); });
-      case 'back': return go('Bora voltar então.', () => navigate(-1));
+      case 'open': return go(`Vamos lá. Levando você para **${command.page.name}**. A conversa fica guardada aqui.`, () => navigate(command.page.path));
+      case 'new': return startNew('Conversa nova. O que você quer saber?');
+      case 'close': return go('Conversa encerrada e guardada em **Conversas**. Até a próxima.', () => { startNew(); navigate('/dashboard'); });
+      case 'back': return go('Voltando.', () => navigate(-1));
       case 'delete': return setAskDelete(true);
       case 'list': return setShowConversations(true);
       case 'agrado': return openAgradoModal();
       case 'profile': return setShowUserPanel(true);
-      case 'logout': return go('Valeu a visita! Volta sempre.', handleLogout);
+      case 'logout': return go('Obrigado pela visita. Volte sempre.', handleLogout);
     }
   };
 
@@ -410,7 +410,7 @@ export const Chat: React.FC = () => {
             {messages.length === 0 && (
               <div className="mx-auto my-4 max-w-md rounded-2xl border border-[#D4AF37]/30 bg-black/55 p-4 text-center">
                 <p className="font-serif text-sm italic text-[#F5D67A]">
-                  “Coé! Puxa a cadeira e manda a real, sem caô. De amor, dinheiro, falsidade e caminho torto eu entendo. Qual é a parada?”
+                  “Puxe a cadeira e fale com sinceridade. De amor, dinheiro, falsidade e caminho torto eu entendo. O que está acontecendo?”
                 </p>
               </div>
             )}
@@ -439,7 +439,7 @@ export const Chat: React.FC = () => {
             {isTyping && (
               <div className="flex justify-start">
                 <div className="rounded-2xl border border-[#D4AF37]/35 bg-black/75 px-4 py-3 text-sm text-[#F5D67A] backdrop-blur-md">
-                  Segura aí, mermão, que o Zé tá abrindo teu jogo...
+                  Um instante, que Seu Zé está abrindo o seu jogo...
                 </div>
               </div>
             )}
@@ -464,8 +464,8 @@ export const Chat: React.FC = () => {
                 type="text"
                 placeholder={
                   user.credits >= CREDIT_COST
-                    ? 'Manda a real pro Seu Zé...'
-                    : 'Tá sem crédito (tirar dúvida é de graça)'
+                    ? 'Escreva para Seu Zé...'
+                    : 'Sem créditos (tirar dúvida é de graça)'
                 }
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}

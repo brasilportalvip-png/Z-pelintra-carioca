@@ -326,7 +326,7 @@ ${personalidadeZePelintraSuprema('Zé Pelintra Carioca')}
 
 REGRAS DO MÉTODO (${type}):
 Você recebeu os resultados VERDADEIROS calculados pelo servidor. Não invente cartas, moedas, dados ou búzios diferentes dos enviados.
-Explique cada posição/resultado e sintetize uma reflexão clara e prática. Produza uma interpretação completa e bem estruturada (entre 1.200 e 3.200 caracteres), sem cortar no meio e sem fazer previsões fatais ou promessas absolutas.
+Explique cada posição/resultado e sintetize uma reflexão clara e prática. Produza uma interpretação completa e bem estruturada (entre 1.200 e 3.200 caracteres), sem cortar no meio e sem promessas absolutas. Se o livro trouxer aviso de morte, doença ou perda para o que saiu, dê o aviso e o caminho que ele ensina.
 ${METHOD_NOTES[type] || ''}
 
 ${spiritualSystemContext}${bookContext}

@@ -115,6 +115,7 @@ export default async function handler(req: Request, res: Response) {
         const graph = cloud ? await cloudGraph() : loadGraph();
         return res.status(200).json({
           localPreviewMode: auth.localPreviewMode,
+          canManage: auth.localPreviewMode || (req as AuthenticatedRequest).user?.role === 'admin',
           storage: cloud ? 'firestore' : 'arquivo_local',
           searchPending: cloud ? await cloudPending() : false,
           areas: RELIGIOUS_AREAS,
@@ -169,7 +170,8 @@ export default async function handler(req: Request, res: Response) {
 
     if (req.method === 'POST') {
       if (action === 'query') {
-        const auth = await authorizeRag(req, res, 'read');
+        // Devolve trechos do livro: só o administrador. O livro é vendido.
+        const auth = await authorizeRag(req, res, 'admin');
         if (!auth.ok) return;
 
         const parsed = QuerySchema.safeParse(req.body);
@@ -234,6 +236,8 @@ export default async function handler(req: Request, res: Response) {
   } catch (err: any) {
     logger.error('RAG API error', err);
     if (isQuotaError(err)) return res.status(503).json({ error: QUOTA_MESSAGE, code: 'DAILY_QUOTA' });
-    return res.status(500).json({ error: err?.message || 'Erro interno no Cérebro RAG.' });
+    // Detalhe técnico só para o administrador.
+    const detail = (req as AuthenticatedRequest).user?.role === 'admin' ? err?.message : undefined;
+    return res.status(500).json({ error: detail || 'Não foi possível abrir agora. Tente de novo em um minuto.' });
   }
 }

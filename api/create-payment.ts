@@ -103,7 +103,7 @@ export default async function handler(req: Request, res: Response) {
 
       const existingOrder = existingSnap.empty ? null : (existingSnap.docs[0].data() as PaymentOrder);
       // Só reaproveita pedido ainda aberto e com link: pagar de novo um pedido já creditado não daria créditos.
-      if (existingOrder && existingOrder.status === 'pending' && existingOrder.initPoint) {
+      if (existingOrder && existingOrder.status === 'pending' && existingOrder.planId === plan.id && existingOrder.initPoint) {
         logger.info('Returning existing payment order due to idempotencyKey', { idempotencyKey, orderId: existingOrder.orderId });
         return res.status(200).json({
           orderId: existingOrder.orderId,

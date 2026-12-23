@@ -29,6 +29,9 @@ function escapeHtml(str: string): string {
     .replace(/'/g, '&#039;');
 }
 
+/** Final do número da consulta guardada: o mesmo PDF sai sempre com o mesmo código. */
+const codeOf = (id?: string) => String(id || '').replace(/[^a-zA-Z0-9]/g, '').slice(-8).toUpperCase();
+
 export const Readings: React.FC = () => {
   const { user, history, apiFetch, setUserCredits, addHistoryItem } = useApp();
   const navigate = useNavigate();
@@ -36,6 +39,7 @@ export const Readings: React.FC = () => {
   const viewId = searchParams.get('view');
   const [showHistory, setShowHistory] = useState(searchParams.get('historico') === '1');
   const [readingDate, setReadingDate] = useState<string>(new Date().toISOString());
+  const [readingCode, setReadingCode] = useState('');
 
   const [activeReading, setActiveReading] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -69,6 +73,7 @@ export const Readings: React.FC = () => {
         setActiveReading(item.type);
         setActiveTitle(item.title);
         setReadingDate(item.date);
+        setReadingCode(codeOf(item.id));
         }
     }
   }, [viewId, history]);
@@ -286,6 +291,7 @@ export const Readings: React.FC = () => {
       setActiveReading(doneType);
       setActiveTitle(title);
       setReadingDate(date);
+      setReadingCode(codeOf(data.readingRecord?.id));
     } catch (err: any) {
       setErrorMsg(err.message || 'Falha ao consultar os oráculos sagrados. Tente novamente.');
     } finally {
@@ -362,12 +368,12 @@ export const Readings: React.FC = () => {
             <div style="margin-top: 60px; font-size: 13px;">
               <p>Consulente: <strong>${escapeHtml(user?.fullName || 'Consulente')}</strong></p>
               <p>Data da Consulta: <strong>${new Date(readingDate).toLocaleDateString('pt-BR')}</strong></p>
-              <p>Código de Autenticação: <strong>ZP-${Math.floor(100000 + Math.random() * 900000)}</strong></p>
+              ${readingCode ? `<p>Código da Consulta: <strong>ZP-${escapeHtml(readingCode)}</strong></p>` : ''}
             </div>
           </div>
 
           <div class="content">
-            <h3>DADOS DO CONSULTANTE & ENERGIAS</h3>
+            <h3>DADOS DO CONSULENTE & ENERGIAS</h3>
             <table class="metadata-table">
               <tr>
                 <th>Nome Completo</th>

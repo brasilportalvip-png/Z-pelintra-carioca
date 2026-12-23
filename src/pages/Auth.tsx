@@ -412,6 +412,7 @@ export const Auth: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setShowRegisterPassword(!showRegisterPassword)}
+                    aria-label={showRegisterPassword ? 'Ocultar senha' : 'Ver senha'}
                     className="absolute right-2.5 top-1.5 text-gray-400 hover:text-white cursor-pointer"
                   >
                     {showRegisterPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -437,6 +438,7 @@ export const Auth: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    aria-label={showConfirmPassword ? 'Ocultar senha' : 'Ver senha'}
                     className="absolute right-2.5 top-1.5 text-gray-400 hover:text-white cursor-pointer"
                   >
                     {showConfirmPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}

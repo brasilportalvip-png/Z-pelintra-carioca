@@ -20,6 +20,18 @@ export function isCrisisMessage(message: string | undefined): boolean {
   return CRISIS.some((rx) => rx.test(text));
 }
 
+const THREAT = /\b(quer|querem|vai|vao|ameacou|ameacaram|ameaca|ameacando|jurou|prometeu|tentou)( de)? me matar\b/;
+
+/** Ameaça de outra pessoa pede polícia, não a conversa sobre tirar a própria vida. */
+export const careReply = (message: string | undefined): string => (THREAT.test(normalize(message || '')) ? THREAT_REPLY : CRISIS_REPLY);
+
+const THREAT_REPLY = [
+  'Agora eu deixo as cartas de lado, porque a sua vida vem antes de qualquer jogo.',
+  'Se alguém está ameaçando você e o perigo é agora, ligue 190 (Polícia Militar) e vá para um lugar seguro, perto de gente de confiança.',
+  'Se a ameaça vem de marido, namorado, ex ou alguém da família e você é mulher, o Ligue 180 atende de graça, 24 horas, e orienta sobre proteção.',
+  'E se a dor for outra, se você estiver pensando em tirar a própria vida, ligue 188 (CVV), a qualquer hora. Você está em segurança neste momento? Esta conversa não gastou seus créditos.',
+].join('\n\n');
+
 export const CRISIS_REPLY = [
   'Agora eu deixo as cartas de lado, porque você importa mais do que qualquer jogo. Sinto muito que esteja doendo tanto.',
   'Você está pensando em tirar a própria vida? Se estiver, não fique só com isso. Chame agora alguém de confiança para ficar com você e se afaste de qualquer coisa que possa usar para se machucar.',

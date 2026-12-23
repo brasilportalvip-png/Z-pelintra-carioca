@@ -385,6 +385,7 @@ export const LoveCompatibility: React.FC = () => {
                       <Calendar className="absolute left-2.5 top-2 w-3.5 h-3.5 text-gray-500" />
                       <input
                         type="date"
+                        aria-label="Data de nascimento da outra pessoa"
                         value={date2}
                         onChange={(e) => setDate2(e.target.value)}
                         className="w-full rounded-md border border-gray-800 bg-gray-950 pl-8 pr-3 py-1.5 text-xs text-white focus:border-red-600 focus:outline-none"
@@ -400,6 +401,7 @@ export const LoveCompatibility: React.FC = () => {
                       <Clock className="absolute left-2.5 top-2 w-3.5 h-3.5 text-gray-500" />
                       <input
                         type="time"
+                        aria-label="Hora de nascimento da outra pessoa"
                         value={time2}
                         onChange={(e) => setTime2(e.target.value)}
                         className="w-full rounded-md border border-gray-800 bg-gray-950 pl-8 pr-3 py-1.5 text-xs text-white focus:border-red-600 focus:outline-none"

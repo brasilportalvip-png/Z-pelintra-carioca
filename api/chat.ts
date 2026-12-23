@@ -33,7 +33,7 @@ import { falangeContext, mentionedFalange } from '../serverlib/services/falangeS
 import { findFalange } from '../src/data/falange.js';
 import { siteGuideText, siteHelp } from '../src/data/siteGuide.js';
 import { houseBooks } from '../serverlib/services/ragCloud.js';
-import { CRISIS_REPLY, isCrisisMessage } from '../serverlib/services/careService.js';
+import { careReply, isCrisisMessage } from '../serverlib/services/careService.js';
 
 export type ChatMessageType = 'CONVERSATION' | 'SUPPORT' | 'ORACLE_QUESTION' | 'ORACLE_FOLLOWUP';
 
@@ -125,7 +125,7 @@ export default async function handler(req: Request, res: Response) {
   // Antes de tudo: sofrimento grave não vira consulta, nem cobrança.
   if (isCrisisMessage(message)) {
     return res.status(200).json({
-      reply: CRISIS_REPLY,
+      reply: careReply(message),
       creditsCost: 0,
       newCreditsBalance: user.credits,
       messageType: 'SUPPORT',
@@ -386,7 +386,7 @@ ${speaker ? '' : `${siteGuideText({ credits: debitResult.newBalance, books: awai
     });
 
     return res.status(503).json({
-      error: 'Houve uma oscilação na conexão com a inteligência oracular. Seus créditos foram estornados integralmente para que você possa tentar novamente.',
+      error: 'A conexão caiu no meio da consulta. Seus 5 créditos já voltaram para a conta. Tente de novo.',
       code: 'AI_TEMPORARILY_UNAVAILABLE',
       refunded: true,
       newCreditsBalance: debitResult.newBalance + requiredCredits,

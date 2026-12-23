@@ -15,6 +15,7 @@ import {
 } from '../serverlib/services/ragService.js';
 import { ragBackend, ragFlush, ragReady } from '../serverlib/services/ragStore.js';
 import { requireAdmin, requireAuth, type AuthenticatedRequest } from '../serverlib/middleware/auth.js';
+import { DescribeSchema, describeBook } from '../serverlib/services/ragDescribeService.js';
 import { logger } from '../serverlib/services/logger.js';
 
 const TraditionEnum = z.enum(RELIGIOUS_AREAS);
@@ -154,6 +155,14 @@ export default async function handler(req: Request, res: Response) {
 
       const auth = await authorizeRag(req, res, 'admin');
       if (!auth.ok) return;
+
+      if (action === 'describe') {
+        const parsed = DescribeSchema.safeParse(req.body);
+        if (!parsed.success) {
+          return res.status(400).json({ error: 'Dados do PDF inválidos.', details: parsed.error.format() });
+        }
+        return res.status(200).json({ description: await describeBook(parsed.data) });
+      }
 
       if (action === 'ingest') {
         const parsed = IngestBatchSchema.safeParse(req.body);

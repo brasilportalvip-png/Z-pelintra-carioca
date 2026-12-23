@@ -17,6 +17,8 @@ import {
   Upload,
 } from 'lucide-react';
 import { auth } from '../firebase/firebase.js';
+import { useApp } from '../contexts/AppContext.js';
+import { buildPdfBook, partTitles } from '../utils/pdfBook.js';
 import {
   RELIGIOUS_AREAS,
   type RagAuditReport,
@@ -122,12 +124,30 @@ export function splitLargeText(text: string, maxBytes = MAX_PART_BYTES): string[
   return parts;
 }
 
+/** Envia uma obra, tentando de novo em falha passageira. Reenviar não duplica: o servidor reconhece o texto. */
+async function postIngest(body: unknown): Promise<{ ok: boolean; status: number; data: any }> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await ragFetch('/api/rag?action=ingest', { method: 'POST', body: JSON.stringify(body) });
+      const data = await res.json().catch(() => ({}));
+      if (res.status < 500 || attempt >= 2) return { ok: res.ok, status: res.status, data };
+    } catch (err) {
+      if (attempt >= 2) return { ok: false, status: 0, data: { error: 'Sem conexão com o servidor.' } };
+    }
+    await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
+  }
+}
+
+const plain = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
 function makeLocalId(): string {
   return `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
 export const KnowledgeBrain: React.FC = () => {
+  const { authReady, user } = useApp();
   const [activeTab, setActiveTab] = useState<TabKey>('ingest');
+  const [readingPdf, setReadingPdf] = useState(false);
   const [localPreviewMode, setLocalPreviewMode] = useState(false);
   const [catalog, setCatalog] = useState<RagBookRecord[]>([]);
   const [crossRefsCount, setCrossRefsCount] = useState(0);
@@ -204,9 +224,10 @@ export const KnowledgeBrain: React.FC = () => {
     }
   }, []);
 
+  // Espera o login carregar: antes disso o servidor recusaria o pedido.
   useEffect(() => {
-    void loadCatalogData();
-  }, [loadCatalogData]);
+    if (authReady) void loadCatalogData();
+  }, [authReady, user?.uid, loadCatalogData]);
 
   const stats = useMemo(() => {
     const totalChunks = catalog.reduce((sum, b) => sum + (b.chunkCount || 0), 0);
@@ -286,10 +307,96 @@ export const KnowledgeBrain: React.FC = () => {
     setBannerInfo(`"${item.title}" adicionado à fila do lote.`);
   };
 
+  /** Lê um PDF no navegador e devolve as obras já com a ficha preenchida pela IA. */
+  const preparePdf = async (file: File): Promise<QueuedBookItem[]> => {
+    setBannerInfo(`Abrindo ${file.name}...`);
+    const { readPdf } = await import('../utils/pdfReader.js');
+    const { pages, info } = await readPdf(file, (n, total) => setBannerInfo(`Lendo ${file.name}: página ${n} de ${total}...`));
+    const book = buildPdfBook(pages);
+    if (book.parts.length === 0 || book.pagesWithoutText > book.totalPages * 0.5) {
+      throw new Error('este PDF parece ser escaneado (só imagens). O site ainda não lê esse tipo. Use um PDF em que dê para selecionar o texto.');
+    }
+
+    setBannerInfo('A IA está preenchendo título, autor e tradição...');
+    const res = await ragFetch('/api/rag?action=describe', {
+      method: 'POST',
+      body: JSON.stringify({
+        fileName: file.name.slice(0, 300),
+        opening: book.opening,
+        parts: book.parts.slice(0, 60).map((p) => ({
+          heading: p.heading.slice(0, 300),
+          headings: p.headings.slice(0, 30).map((h) => h.slice(0, 200)),
+          sample: p.content.slice(0, 1200),
+        })),
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401 || res.status === 403) throw new Error(data?.error || 'só o administrador pode enviar livros.');
+    const ai = res.ok ? data.description : null;
+
+    const bookTitle: string = ai?.title || info.title || file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim();
+    const titles = partTitles(bookTitle, book.parts);
+    const missing = book.pagesWithoutText ? ` ${book.pagesWithoutText} página(s) sem texto legível.` : '';
+    return book.parts.map((p, i) => ({
+      localId: makeLocalId(),
+      title: titles[i],
+      author: ai?.author || info.author,
+      edition: ai?.edition || '',
+      language: ai?.language || 'pt-BR',
+      tradition: ai?.traditions?.[i] || tradition,
+      secondaryTraditions: [],
+      sourceKind: 'obra_integral' as const,
+      epistemicDefault: 'expressao_autor' as const,
+      content: p.content,
+      notes: `Lido do PDF ${file.name}.${ai ? ' Ficha preenchida pela IA.' : ' Ficha sem IA: confira.'}${missing}`.slice(0, 1000),
+      generateEmbeddings: false,
+    }));
+  };
+
+  /** Só o PDF: lê, preenche e envia. Para antes de enviar se houver dúvida. */
+  const handlePdfFiles = async (files: File[]) => {
+    setReadingPdf(true);
+    const ready: QueuedBookItem[] = [];
+    const doubts: string[] = [];
+    const failures: string[] = [];
+    try {
+      for (const file of files) {
+        try {
+          const items = await preparePdf(file);
+          const base = plain(items[0].title.split(' — ')[0]);
+          if (catalog.some((b) => plain(b.title.split(' — ')[0]) === base)) doubts.push(`"${items[0].title.split(' — ')[0]}" parece já estar no Cérebro`);
+          if (items[0].notes.includes('sem IA')) doubts.push(`a IA não conseguiu preencher a ficha de "${file.name}"`);
+          ready.push(...items);
+        } catch (err: any) {
+          failures.push(`${file.name}: ${err?.message || 'não foi possível ler.'}`);
+        }
+      }
+    } finally {
+      setReadingPdf(false);
+    }
+    setBannerInfo(null);
+    if (ready.length > 0 && doubts.length === 0) {
+      await handleIngestBatch(ready);
+    } else if (ready.length > 0) {
+      setQueue((prev) => [...prev, ...ready]);
+      failures.unshift(`Ainda não enviei: ${doubts.join('; ')}. Confira a fila e clique em "Processar lote" se quiser enviar mesmo assim.`);
+    }
+    if (failures.length > 0) setBannerError(failures.join(' '));
+  };
+
   const handleFilesSelected = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(event.target.files || []);
+    const selected = Array.from(event.target.files || []);
+    const pdfs = selected.filter((f) => /\.pdf$/i.test(f.name));
+    const files = selected.filter((f) => /\.(txt|md|json)$/i.test(f.name));
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    if (pdfs.length > 0) {
+      setBannerError(null);
+      await handlePdfFiles(pdfs);
+    }
+    if (selected.length > pdfs.length + files.length) {
+      setBannerError('Use arquivos PDF, TXT, MD ou JSON. Os outros foram ignorados.');
+    }
     if (files.length === 0) return;
-    setBannerError(null);
     setBannerInfo(null);
 
     const added: QueuedBookItem[] = [];
@@ -349,16 +456,15 @@ export const KnowledgeBrain: React.FC = () => {
       setQueue((prev) => [...prev, ...added]);
       setBannerInfo(`${added.length} arquivo(s) carregado(s) na fila do lote.`);
     }
-    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  const handleIngestBatch = async () => {
+  const handleIngestBatch = async (direct?: QueuedBookItem[]) => {
     setBannerError(null);
     setBannerInfo(null);
     setLastIngestResult(null);
 
     const payloadItems =
-      queue.length > 0
+      direct ? direct : queue.length > 0
         ? queue
         : title.trim().length >= 2 && content.trim().length >= 40
         ? [
@@ -401,9 +507,7 @@ export const KnowledgeBrain: React.FC = () => {
       for (let k = 0; k < expanded.length; k++) {
         const it = expanded[k];
         setBannerInfo(`Enviando ${k + 1} de ${expanded.length}: ${it.title}...`);
-        const res = await ragFetch('/api/rag?action=ingest', {
-          method: 'POST',
-          body: JSON.stringify({
+        const { ok, status, data } = await postIngest({
             batchId: activeBatch,
             items: [
               {
@@ -420,11 +524,9 @@ export const KnowledgeBrain: React.FC = () => {
                 generateEmbeddings: it.generateEmbeddings,
               },
             ],
-          }),
         });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          total.errors.push({ title: it.title, error: data?.error || `Erro ${res.status} ao enviar.` });
+        if (!ok) {
+          total.errors.push({ title: it.title, error: data?.error || `Erro ${status} ao enviar.` });
           continue;
         }
         total.processed.push(...(data.processed || []));
@@ -433,7 +535,10 @@ export const KnowledgeBrain: React.FC = () => {
       }
 
       setLastIngestResult(total);
-      setQueue([]);
+      // O que falhou fica na fila para tentar de novo.
+      const failed = new Set(total.errors.map((e) => e.title));
+      const retry = expanded.filter((it) => failed.has(it.title)).map((it) => ({ ...it, localId: makeLocalId() }));
+      setQueue((prev) => (direct ? [...prev, ...retry] : retry));
       setTitle('');
       setAuthor('');
       setEdition('');
@@ -735,23 +840,26 @@ export const KnowledgeBrain: React.FC = () => {
               <div>
                 <h2 className="font-serif text-lg font-bold text-[#F5D67A]">Enviar livro ou lote progressivo</h2>
                 <p className="text-xs text-gray-400">
-                  Suporta arquivos <span className="font-mono">.txt</span>, <span className="font-mono">.md</span> e <span className="font-mono">.json</span> ou colagem direta. Novos lotes nunca apagam obras anteriores.
+                  Escolha o PDF e pronto: o site lê o livro, a IA preenche a ficha e ele é guardado sozinho. Também aceita TXT, MD e JSON. Nada que já está no Cérebro é apagado.
                 </p>
               </div>
-              <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-xl border border-[#D4AF37]/50 bg-red-950/50 px-3.5 py-2 text-xs font-semibold text-[#F5D67A] hover:bg-red-900/60">
-                <Upload className="h-3.5 w-3.5" />
-                <span>Carregar arquivos</span>
+              <label className={`inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-xl border border-[#D4AF37]/70 bg-gradient-to-r from-red-800 to-red-600 px-5 py-3 text-sm font-bold text-white hover:brightness-110 ${readingPdf || ingesting ? 'pointer-events-none opacity-60' : ''}`}>
+                {readingPdf || ingesting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                <span>{readingPdf ? 'Lendo o livro...' : ingesting ? 'Guardando o livro...' : 'Escolher PDF do livro'}</span>
                 <input
                   ref={fileInputRef}
                   type="file"
                   multiple
-                  accept=".txt,.md,.json"
+                  disabled={readingPdf || ingesting || !user}
+                  accept=".pdf,.txt,.md,.json"
                   className="hidden"
                   onChange={handleFilesSelected}
                 />
               </label>
             </div>
 
+            <details className="mt-5 rounded-xl border border-white/10 px-4 py-3">
+              <summary className="cursor-pointer text-sm text-gray-300">Preencher à mão (opcional, para colar um texto)</summary>
             <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-medium text-gray-300">Título da obra *</label>
@@ -900,6 +1008,8 @@ export const KnowledgeBrain: React.FC = () => {
               <span>Gerar embeddings já no envio (só para obras pequenas, até 40 fragmentos; para as grandes use o botão “Gerar busca por significado”)</span>
             </label>
 
+            </details>
+
             <div className="mt-5 flex flex-wrap gap-3">
               <button
                 type="button"
@@ -937,7 +1047,7 @@ export const KnowledgeBrain: React.FC = () => {
               <h3 className="font-serif text-base font-bold text-white">Fila do lote ({queue.length})</h3>
               {queue.length === 0 ? (
                 <p className="mt-2 text-xs text-gray-400">
-                  Nenhum item enfileirado ainda. Você pode carregar vários arquivos `.txt`/`.md`/`.json` de uma vez ou adicionar obras manualmente.
+                  Nenhum item enfileirado ainda. Você pode escolher vários PDFs de uma vez.
                 </p>
               ) : (
                 <div className="mt-3 space-y-2">

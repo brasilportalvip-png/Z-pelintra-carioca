@@ -47,6 +47,8 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,jpg,svg,woff,woff2}'],
+          // Leitor de PDF: só o administrador usa, não precisa ir para todo visitante.
+          globIgnores: ['**/pdf.worker-*.js', '**/pdfReader-*.js'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [
@@ -86,6 +88,7 @@ export default defineConfig(() => {
         },
       }),
     ],
+    worker: { format: 'es' as const },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

@@ -18,11 +18,13 @@ export interface BookQuestion {
   line?: RegExp;
   /** Lê o capítulo inteiro com esse nome e escolhe as partes úteis para consulta. */
   wholeChapter?: boolean;
+  /** Lê a seção inteira cujo título começa assim (ex.: "13 —"), dentro do capítulo certo. */
+  wholeSection?: { chapter: RegExp; start: RegExp };
 }
 
 const TIMEOUT_MS = 9_000;
 const MAX_QUESTIONS = 18; // a consulta completa junta todos os jogos
-const MAX_PASSAGES = 18;
+const MAX_PASSAGES = 24;
 const PASSAGE_CHARS = 1_800; // o fragmento inteiro, sem cortar o livro
 
 const plain = (t: string) => normalizeText(t).replace(/[^a-z0-9]+/g, ' ').trim();
@@ -73,6 +75,16 @@ export function oracleBookQuestions(raw: OracleRawResult, question: string): Boo
     const names = [raw.buzios.oduName, ...(alias ? [alias] : [])];
     list.push({ query: `${alias || raw.buzios.oduName} abertos ${raw.buzios.openCount} orixás ligação com Ifá fala de no ire no osogbo amor dinheiro saúde conselho`, names, topic: /^\d+\s*—|b[uú]zios|merindilogun/i, take: 1 });
     list.push({ query: `O que ${raw.buzios.oduName} Méjì diz na consulta resumo para a leitura`, names: [`${raw.buzios.oduName} Méjì`, raw.buzios.oduName], topic: /diz na consulta|resumo para a leitura/i, take: 1 });
+    const open = raw.buzios.openCount;
+    if (open > 0) {
+      list.push({
+        names: list[list.length - 1].names,
+        query: `O jogo de búzios os odù ${raw.buzios.oduName} ${alias} ${open} búzios abertos o que é, o que diz, quem responde, ebó`,
+        wholeSection: { chapter: /^o jogo de b[uú]zios \(I[IV]+\)/i, start: new RegExp(`^${open}\\s*—`) },
+        topic: /b[uú]zios/i,
+        take: 5,
+      });
+    }
   }
   for (const p of raw.baralhoCigano?.cards || []) {
     const name = p.card?.name;
@@ -165,6 +177,26 @@ async function chapterPassages(hits: RagSearchHit[], q: BookQuestion): Promise<P
     .slice(0, q.take);
 }
 
+/** A seção inteira, na ordem do livro. Se o livro não tiver, volta para a busca comum. */
+async function sectionPassages(hits: RagSearchHit[], q: BookQuestion): Promise<Passage[]> {
+  const { chapter, start } = q.wholeSection!;
+  const found = hits.find((h) => chapter.test(h.chapter) && start.test(h.section)) || hits.find((h) => chapter.test(h.chapter));
+  if (!found) return pickPassages(hits, { ...q, take: 1 });
+  const index = Number(/_c(\d+)$/.exec(found.chunkId)?.[1] || 0);
+  const around = isCloudBrain()
+    ? await cloudAround(found.bookId, index, 35)
+    : loadBookChunks(found.bookId).slice(Math.max(0, index - 35), index + 36);
+  const passages = around
+    .filter((c) => chapter.test(c.chapter) && start.test(c.section))
+    .slice(0, q.take)
+    .map((c) => ({
+      chunkId: c.chunkId,
+      citationLabel: `[${c.bookTitle} | ${c.chapter} › ${c.section} | ${c.pageStart ? `p. ${c.pageStart}` : 'p. não informada'}]`,
+      text: oneLine(c.text).slice(0, PASSAGE_CHARS),
+    }));
+  return passages.length > 0 ? passages : pickPassages(hits, { ...q, take: 1 });
+}
+
 /** Escolhe os trechos sobre o que saiu e, em listas, recorta só a linha certa. */
 export function pickPassages(hits: RagSearchHit[], q: BookQuestion): Passage[] {
   const names = (q.names || []).map(bare).filter(Boolean);
@@ -206,7 +238,8 @@ export async function getBookContext(questions: BookQuestion[], correlationId?: 
   try {
     const found = await Promise.race([
       Promise.all(questions.map(async (q) => {
-          const { hits } = await search(q.query, q.wholeChapter ? 60 : 20);
+          const { hits } = await search(q.query, q.wholeChapter || q.wholeSection ? 60 : 20);
+          if (q.wholeSection) return sectionPassages(hits, q);
           if (!q.wholeChapter) return pickPassages(hits, q);
           return chapterPassages(hits, q);
         })),

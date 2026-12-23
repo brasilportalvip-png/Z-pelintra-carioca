@@ -215,7 +215,7 @@ ${JSON.stringify(params.rawOracleResult || {}, null, 2)}
 `;
 
   const timeoutPerAttempt = params.timeoutPerAttemptMs || 25000;
-  const globalTimeout = params.globalTimeoutMs || 50000;
+  const globalTimeout = params.globalTimeoutMs || 42000; // a Vercel encerra em 60s; sobra tempo para devolver os créditos
 
   let lastError: any = null;
   let attempts = 0;
@@ -246,7 +246,7 @@ ${JSON.stringify(params.rawOracleResult || {}, null, 2)}
       try {
         let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
         const timeoutPromise = new Promise<never>((_, reject) => {
-          timeoutHandle = setTimeout(() => reject(new Error(`TIMEOUT_ATTEMPT: Model ${model} exceeded ${timeoutPerAttempt}ms`)), timeoutPerAttempt);
+          timeoutHandle = setTimeout(() => reject(new Error(`TIMEOUT_ATTEMPT: Model ${model} exceeded ${timeoutPerAttempt}ms`)), Math.min(timeoutPerAttempt, Math.max(1, globalTimeout - (Date.now() - startTime))));
         });
 
         const generatePromise = ai.models.generateContent({

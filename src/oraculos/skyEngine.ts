@@ -1,4 +1,4 @@
-import { Body, Ecliptic, EclipticGeoMoon, GeoVector, Illumination, MoonPhase, NextMoonQuarter, SearchMoonQuarter, SunPosition } from 'astronomy-engine';
+import { Body, Ecliptic, EclipticGeoMoon, GeoVector, Illumination, MoonPhase, NextMoonQuarter, SearchMoonQuarter, SunPosition } from '../vendor/astronomy.js';
 
 const SIGNS = ['Áries', 'Touro', 'Gêmeos', 'Câncer', 'Leão', 'Virgem', 'Libra', 'Escorpião', 'Sagitário', 'Capricórnio', 'Aquário', 'Peixes'];
 const QUARTERS = ['Lua nova', 'Quarto crescente', 'Lua cheia', 'Quarto minguante'];

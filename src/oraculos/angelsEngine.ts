@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { SearchSunLongitude, SunPosition } from 'astronomy-engine';
+import { SearchSunLongitude, SunPosition } from '../vendor/astronomy.js';
 import { parseAndValidateDate } from '../utils/dateNormalizer.js';
 
 /** Os 72 anjos do Shem ha-Mephorash, em ordem. Cada um rege 5 graus do Sol, a partir de 0° de Áries. */

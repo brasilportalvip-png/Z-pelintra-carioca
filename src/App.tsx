@@ -13,6 +13,7 @@ import { LIVEPIX_URL } from './data/zePelintra.js';
 // Core Pages
 import { Entrance } from './pages/Entrance.js';
 import { Auth } from './pages/Auth.js';
+import { CompleteProfile } from './pages/CompleteProfile.js';
 import { Chat } from './pages/Chat.js';
 import { CreditsStore } from './pages/CreditsStore.js';
 import { AdminPanel } from './pages/AdminPanel.js';
@@ -30,7 +31,9 @@ const KnowledgeBrain = lazy(() => import('./pages/KnowledgeBrain.js').then((m) =
 
 const PrivateRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user } = useApp();
-  return user ? <>{children}</> : <Navigate to="/auth?tab=login" replace />;
+  if (!user) return <Navigate to="/auth?tab=login" replace />;
+  // Conta criada pelo Google: os oráculos precisam da data de nascimento.
+  return user.birthDate ? <>{children}</> : <CompleteProfile />;
 };
 
 const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {

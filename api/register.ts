@@ -5,6 +5,7 @@ import { getClientIp } from '../serverlib/middleware/auth.js';
 import { checkRateLimit } from '../serverlib/services/rateLimiter.js';
 import { logger } from '../serverlib/services/logger.js';
 import { parseAndValidateDate } from '../src/utils/dateNormalizer.js';
+import { INITIAL_CREDITS } from '../src/config/pricing.js';
 import type { UserProfile, CreditLedgerEntry } from '../src/types/spiritual.js';
 
 export default async function handler(req: Request, res: Response) {
@@ -87,8 +88,6 @@ export default async function handler(req: Request, res: Response) {
         code: 'AUTH_CREATION_FAILED',
       });
     }
-
-    const INITIAL_CREDITS = 7;
 
     const newUser: UserProfile = {
       uid,

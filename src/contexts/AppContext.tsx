@@ -46,6 +46,7 @@ interface AppContextType {
   }) => Promise<UserProfile>;
   login: (email: string, password: string) => Promise<UserProfile>;
   loginWithGoogle: () => Promise<UserProfile>;
+  completeProfile: (data: { fullName: string; birthDate: string; birthTime?: string | null }) => Promise<void>;
   logout: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   getAuthToken: () => Promise<string>;
@@ -398,6 +399,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  const completeProfile = async (data: { fullName: string; birthDate: string; birthTime?: string | null }) => {
+    const res = await apiFetch('/api/account?action=complete_profile', { method: 'POST', body: JSON.stringify(data) });
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(result.error || 'Não foi possível salvar. Tente novamente.');
+    setUser((prev) => (prev ? { ...prev, ...result.profile } : prev));
+  };
+
   const logout = async (): Promise<void> => {
     if (user?.uid) {
       try {
@@ -499,6 +507,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         register,
         login,
         loginWithGoogle,
+        completeProfile,
         logout,
         resetPassword,
         getAuthToken,

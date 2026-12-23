@@ -55,6 +55,12 @@ export const RegisterRequestSchema = z.object({
   deviceId: z.string().max(150).optional(),
 });
 
+export const CompleteProfileSchema = z.object({
+  fullName: z.string().trim().min(2, 'Nome muito curto').max(150),
+  birthDate: z.string().regex(dateRegex, 'Data de nascimento inválida'),
+  birthTime: z.string().regex(timeRegex, 'Horário inválido (use HH:mm)').optional().or(z.literal('')).nullable(),
+});
+
 export const UpdateNatalSchema = z.object({
   birthDate: z.string().regex(dateRegex, 'Data de nascimento inválida'),
   birthTime: z.string().regex(timeRegex, 'Horário inválido (use HH:mm)').optional().or(z.literal('')).nullable(),

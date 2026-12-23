@@ -1,9 +1,73 @@
 import type { Request, Response } from 'express';
 import { requireAuth, type AuthenticatedRequest } from '../serverlib/middleware/auth.js';
-import { DeleteAccountSchema } from '../serverlib/validation/schemas.js';
+import { CompleteProfileSchema, DeleteAccountSchema } from '../serverlib/validation/schemas.js';
 import { firestore, adminAuth } from '../serverlib/_firebaseAdmin.js';
 import { logger } from '../serverlib/services/logger.js';
 import { clearRateLimitForUid } from '../serverlib/services/rateLimiter.js';
+import { INITIAL_CREDITS } from '../src/config/pricing.js';
+import { parseAndValidateDate } from '../src/utils/dateNormalizer.js';
+import type { CreditLedgerEntry } from '../src/types/spiritual.js';
+
+/**
+ * Completa o cadastro de quem entrou com Google (sem data de nascimento) e dá
+ * os créditos de boas-vindas. Só funciona enquanto a data estiver vazia, então
+ * não serve para trocar os dados natais nem para ganhar créditos de novo.
+ */
+async function completeProfile(uid: string, body: unknown, res: Response) {
+  const parsed = CompleteProfileSchema.safeParse(body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: 'Confira o nome e a data de nascimento.', details: parsed.error.format() });
+  }
+
+  let birthDate: string;
+  try {
+    birthDate = parseAndValidateDate(parsed.data.birthDate).isoDate;
+  } catch (err: any) {
+    return res.status(400).json({ error: err.message, code: 'INVALID_BIRTH_DATE' });
+  }
+  if (birthDate > new Date().toISOString().slice(0, 10)) {
+    return res.status(400).json({ error: 'A data de nascimento não pode estar no futuro.', code: 'INVALID_BIRTH_DATE' });
+  }
+
+  const natal = { fullName: parsed.data.fullName, birthDate, birthTime: parsed.data.birthTime || null };
+  const userRef = firestore.collection('users').doc(uid);
+  const welcomeRef = firestore.collection('credit_operations').doc(`welcome_${uid}`);
+
+  const credits = await firestore.runTransaction(async (transaction: any): Promise<number | null> => {
+    const userDoc = await transaction.get(userRef);
+    const welcomeDoc = await transaction.get(welcomeRef);
+    const current = userDoc.exists ? userDoc.data() : null;
+    if (!current || current.birthDate) return null;
+
+    const now = new Date().toISOString();
+    const previousBalance = Number(current.credits) || 0;
+    const bonus = welcomeDoc.exists ? 0 : INITIAL_CREDITS;
+    const newBalance = previousBalance + bonus;
+    transaction.update(userRef, { ...natal, credits: newBalance, updatedAt: now });
+
+    if (bonus > 0) {
+      const id = `led_${crypto.randomUUID()}`;
+      const entry: CreditLedgerEntry = {
+        id,
+        uid,
+        type: 'promotion',
+        amount: bonus,
+        previousBalance,
+        newBalance,
+        description: 'Boas-vindas ao Portal Zé Pelintra Carioca — 07 créditos iniciais',
+        timestamp: now,
+      };
+      transaction.set(firestore.collection('credit_ledger').doc(id), entry);
+      transaction.set(welcomeRef, { uid, ledgerId: id, amount: bonus, newBalance, createdAt: now });
+    }
+    return newBalance;
+  });
+
+  if (credits === null) {
+    return res.status(409).json({ error: 'Este cadastro já está completo.', code: 'PROFILE_ALREADY_COMPLETE' });
+  }
+  return res.status(200).json({ profile: { ...natal, credits } });
+}
 
 export default async function handler(req: Request, res: Response) {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
@@ -73,6 +137,10 @@ export default async function handler(req: Request, res: Response) {
         paymentOrders: orders,
         exportedAt: new Date().toISOString(),
       });
+    }
+
+    if (action === 'complete_profile' && req.method === 'POST') {
+      return await completeProfile(user.uid, req.body, res);
     }
 
     if (action === 'delete_account' && req.method === 'POST') {

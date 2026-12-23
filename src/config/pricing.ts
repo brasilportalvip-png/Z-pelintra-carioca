@@ -14,3 +14,6 @@ export const FREE_GREETING_SUPPORT_COST = 0;
 export const MINIMUM_REQUIRED_CREDITS = 5;
 
 export const INSUFFICIENT_CREDITS_MESSAGE = 'Você precisa de 5 créditos para realizar esta consulta.';
+
+/** Créditos de boas-vindas, dados uma única vez por conta. */
+export const INITIAL_CREDITS = 7;

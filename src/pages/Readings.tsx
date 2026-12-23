@@ -119,7 +119,7 @@ export const Readings: React.FC = () => {
     {
       id: 'moedas',
       title: 'Oráculo das 3 Moedas',
-      desc: 'Lançamento objetivo de três moedas (Cara/Coroa) para decisões e direcionamento rápido.',
+      desc: 'As três moedas jogadas seis vezes, formando um dos 64 hexagramas do I Ching, como o livro ensina.',
       cost: READING_CONSULTATION_COST,
       icon: '🪙',
       badge: 'NOVO'
@@ -127,7 +127,7 @@ export const Readings: React.FC = () => {
     {
       id: 'dados',
       title: 'Oráculo dos 3 Dados',
-      desc: 'Combinação e soma dos três dados para revelar tendências, ritmo e pontos de atenção.',
+      desc: 'Três dados lançados e a soma lida pela tabela dos antigos livros de sorte.',
       cost: READING_CONSULTATION_COST,
       icon: '🎲',
       badge: 'NOVO'

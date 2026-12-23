@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { drawBaralhoCigano, LENORMAND_DECK } from '../src/oraculos/baralhoCiganoEngine.js';
 import { drawBaralhoTradicional } from '../src/oraculos/baralhoTradicionalEngine.js';
-import { tossThreeCoins } from '../src/oraculos/moedasEngine.js';
 import { rollThreeDice } from '../src/oraculos/dadosEngine.js';
 import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPersona.js';
 import { buildRecentConversation, classifyChatMessageType } from '../api/chat.js';
@@ -24,14 +23,6 @@ describe('Novos Oráculos e Persona — Zé Pelintra Carioca', () => {
     expect(['Copas', 'Ouros', 'Espadas', 'Paus']).toContain(result.dominantSuit);
   });
 
-  it('Oráculo das 3 Moedas lança 3 moedas válidas com soma coerente', () => {
-    const result = tossThreeCoins();
-    expect(result.coins.length).toBe(3);
-    expect(result.headsCount + result.tailsCount).toBe(3);
-    expect(result.patternName).toBeTruthy();
-    expect(result.advice).toBeTruthy();
-  });
-
   it('Oráculo dos 3 Dados lança valores 1..6 com soma exata', () => {
     const result = rollThreeDice();
     expect(result.dice.length).toBe(3);
@@ -40,7 +31,7 @@ describe('Novos Oráculos e Persona — Zé Pelintra Carioca', () => {
       expect(d).toBeLessThanOrEqual(6);
     }
     expect(result.total).toBe(result.dice[0] + result.dice[1] + result.dice[2]);
-    expect(result.pattern).toBeTruthy();
+    expect(result.meaning).toBeTruthy();
   });
 
   it('Classificador de chat reconhece saudações para Zé Pelintra sem quebrar saudações legadas', () => {

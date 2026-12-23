@@ -23,7 +23,7 @@ import {
   failOperation,
 } from '../serverlib/services/operationService.js';
 import type { OracleReadingRecord, NatalData } from '../src/types/spiritual.js';
-import { requireBookContext, oracleBookQuestions } from '../serverlib/services/bookContextService.js';
+import { requireBookContext, oracleBookQuestions, writingTime } from '../serverlib/services/bookContextService.js';
 import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPersona.js';
 import { z } from 'zod';
 
@@ -166,6 +166,7 @@ if (opCheck.status === 'processing') {
   // Livros do Cérebro: signo, número, sefirá e anjo dos dois, as três cartas e o tema da relação.
   const signs = [...new Set([synastryReport.person1.astrology.sunSign, synastryReport.person2.astrology.sunSign])];
   let bookFailed = false;
+  const bookStart = Date.now();
   const bookContext = await requireBookContext(
     [
       ...signs.flatMap((sunSign) => oracleBookQuestions({ astrology: { sunSign } }, '')),
@@ -224,6 +225,7 @@ ${bookContext}
       },
       temperature: 0.75,
       maxTokens: 2000,
+      globalTimeoutMs: writingTime(bookStart),
       correlationId,
     });
   } catch (gemErr) {

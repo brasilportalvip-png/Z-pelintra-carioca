@@ -12,9 +12,9 @@ import { calculateCabala } from '../src/oraculos/cabalaEngine.js';
 import { calculateAstrology } from '../src/oraculos/astrologyEngine.js';
 import { drawBaralhoCigano } from '../src/oraculos/baralhoCiganoEngine.js';
 import { drawBaralhoTradicional } from '../src/oraculos/baralhoTradicionalEngine.js';
-import { tossThreeCoins } from '../src/oraculos/moedasEngine.js';
+import { castThreeCoins } from '../src/oraculos/moedasEngine.js';
 import { rollThreeDice } from '../src/oraculos/dadosEngine.js';
-import { requireBookContext, oracleBookQuestions } from '../serverlib/services/bookContextService.js';
+import { requireBookContext, oracleBookQuestions, writingTime } from '../serverlib/services/bookContextService.js';
 import { careReply, isCrisisMessage } from '../serverlib/services/careService.js';
 import { throwOpele } from '../src/oraculos/ifaEngine.js';
 import { readSky } from '../src/oraculos/skyEngine.js';
@@ -251,7 +251,7 @@ try {
   }
 
   if (type === 'moedas' || type === 'premium_complete') {
-    rawResult.moedas = tossThreeCoins();
+    rawResult.moedas = castThreeCoins();
   }
 
   if (type === 'dados' || type === 'premium_complete') {
@@ -320,6 +320,7 @@ try {
   }
 
   // Livros do Cérebro: o que saiu no jogo e a pergunta da pessoa.
+  const bookStart = Date.now();
   const bookContext = await requireBookContext(oracleBookQuestions(rawResult, question?.trim() || ''), correlationId);
 
   // 5. Gemini Interpretation of the REAL Oracle Result
@@ -348,6 +349,7 @@ ${spiritualSystemContext}${bookContext}
       rawOracleResult: rawResult,
       temperature: 0.8,
       maxTokens: 2200,
+      globalTimeoutMs: writingTime(bookStart),
       correlationId,
     });
 

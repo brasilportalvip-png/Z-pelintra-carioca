@@ -8,7 +8,7 @@ import { cloudAround, cloudBook, cloudCatalog, isCloudBrain } from './ragCloud.j
 import { loadBookChunks, loadCatalog } from './ragService.js';
 
 /** Onde ficam, na Parte IX, os trabalhos citados no catálogo. */
-const WORKS_AT = [156, 164, 172, 214, 256, 1144];
+const WORKS_AT = [39, 156, 164, 172, 192, 204, 214, 236, 254, 262, 270, 278, 394, 807, 816, 827, 1144];
 const MAX_CHUNKS = 290; // da Parte III só interessa até as falanges e Exu Mangueira
 
 const tokens = (t: string) => t.replace(/\|/g, ' ').split(/\s+/).filter(Boolean);
@@ -183,7 +183,7 @@ export function profileAsText(profile: FalangeProfile): string {
     profile.second && `Outra oferenda: ${profile.second}`,
     profile.seat && `O que leva o assentamento: ${profile.seat}`,
     ...(profile.works || []).map((w) => `${w.title}: ${w.text}`),
-  ].filter(Boolean).join('\n').slice(0, 9_000);
+  ].filter(Boolean).join('\n').slice(0, 14_000);
 }
 
 const TALKS_ABOUT = /\b(exus?|pomba ?giras?|pombo ?giras?|oferendas?|assentamentos?|pontos?|falanges?|entidades?|guardi(ao|oes|a|as)|agrad(o|ar)|firmeza|arriar|padilha|mulambo|farrapo|quiteria|tranca ruas?|cigan[ao]s?)\b/;

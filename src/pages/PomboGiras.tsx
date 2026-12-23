@@ -291,7 +291,21 @@ export const PomboGiras: React.FC = () => {
                         {profile.phalanx.map((p) => <p key={p}>{p}</p>)}
                       </BookPart>
                     )}
-                    {profile.works?.map((w) => <BookPart key={w.title} title={w.title}>{w.text}</BookPart>)}
+                    {profile.works && (
+                      <BookPart title={`Trabalhos, amarrações e banhos (${profile.works.length})`}>
+                        <div id="falange_trabalhos" className="divide-y divide-white/10">
+                          {profile.works.map((w) => (
+                            <details key={`${selectedPG.name}-${w.title}`} className="group">
+                              <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-3 py-2 text-sm font-semibold text-gray-100 hover:text-[#F5D67A]">
+                                <span className="whitespace-normal">{w.title}</span>
+                                <span aria-hidden="true" className="text-lg text-[#D4AF37] group-open:rotate-45">+</span>
+                              </summary>
+                              <div className="pb-3">{w.text}</div>
+                            </details>
+                          ))}
+                        </div>
+                      </BookPart>
+                    )}
                     {profile.seat && (
                       <BookPart title="Assentamento">
                         <p><strong className="text-gray-100">O que leva além da base:</strong> {profile.seat}</p>

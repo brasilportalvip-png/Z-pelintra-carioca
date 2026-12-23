@@ -88,7 +88,9 @@ export default async function handler(req: Request, res: Response) {
 
   try {
     if (req.method === 'GET') {
-      const auth = await authorizeRag(req, res, 'read');
+      // Texto integral das obras, grafo, auditoria e backup: só administrador.
+      const isPublicRead = action === 'status' || action === 'catalog';
+      const auth = await authorizeRag(req, res, isPublicRead ? 'read' : 'admin');
       if (!auth.ok) return;
 
       if (action === 'status' || action === 'catalog') {

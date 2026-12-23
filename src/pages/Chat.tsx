@@ -19,7 +19,7 @@ import {
   ORACLE_QUESTION_COST,
   INSUFFICIENT_CREDITS_MESSAGE,
 } from '../config/pricing';
-import { ZE_IMAGES, type ZeEmotionKey } from '../data/zePelintra.js';
+import { AI_TRANSPARENCY_NOTICE, ZE_IMAGES, type ZeEmotionKey } from '../data/zePelintra.js';
 
 function generateClientUUID(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -98,9 +98,10 @@ export const Chat: React.FC = () => {
     setZeEmotion('pensativo');
 
     try {
-      const chatHistory = nextMessages.map((m) => ({
+      // Só as mensagens anteriores: a atual já vai em `message`.
+      const chatHistory = messages.slice(-20).map((m) => ({
         role: m.role,
-        text: m.text,
+        text: m.text.slice(0, 4000),
       }));
 
       const res = await apiFetch('/api/chat', {
@@ -405,6 +406,7 @@ export const Chat: React.FC = () => {
                 <span>Perfil</span>
               </button>
             </div>
+            <p className="text-center text-[10px] leading-snug text-gray-400">{AI_TRANSPARENCY_NOTICE}</p>
           </form>
         </div>
       </div>

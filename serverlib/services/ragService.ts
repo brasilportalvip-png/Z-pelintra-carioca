@@ -281,6 +281,18 @@ function extractMetadataFromChunk(text: string): {
   };
 }
 
+type PageMark = { pos: number; page: number | null };
+
+/** Páginas de início e fim do trecho [from, to) dentro de um segmento. */
+function pageRange(marks: PageMark[], from: number, to: number): { pageStart: number | null; pageEnd: number | null } {
+  const at = (pos: number) => {
+    let page: number | null = null;
+    for (const m of marks) if (m.pos <= pos) page = m.page;
+    return page;
+  };
+  return { pageStart: at(from), pageEnd: at(Math.max(from, to - 1)) };
+}
+
 function splitIntoSemanticChunks(params: {
   text: string;
   bookId: string;
@@ -297,7 +309,7 @@ function splitIntoSemanticChunks(params: {
   const OVERLAP_CHARS = 180;
 
   const lines = text.split(/\r?\n/);
-  const segments: Array<{ text: string; chapter: string; section: string; page: number | null; charStart: number; charEnd: number }> = [];
+  const segments: Array<{ text: string; chapter: string; section: string; marks: PageMark[]; charStart: number; charEnd: number }> = [];
 
   let currentChapter = 'Início / Introdução';
   let currentSection = 'Seção geral';
@@ -305,15 +317,17 @@ function splitIntoSemanticChunks(params: {
   let cursor = 0;
   let buffer = '';
   let bufferStart = 0;
+  let marks: PageMark[] = [];
 
   const flushBuffer = () => {
     const trimmed = buffer.trim();
     if (!trimmed) return;
+    const lead = buffer.length - buffer.trimStart().length;
     segments.push({
       text: trimmed,
       chapter: currentChapter,
       section: currentSection,
-      page: currentPage,
+      marks: marks.map((m) => ({ pos: Math.max(0, m.pos - lead), page: m.page })),
       charStart: bufferStart,
       charEnd: cursor,
     });
@@ -327,6 +341,7 @@ function splitIntoSemanticChunks(params: {
     const pageMatch = trimmed.match(/^(?:\[\s*(?:p[aá]gina|pag\.?|p\.)\s*(\d{1,5})\s*\]|(?:p[aá]gina|pag\.?)\s+(\d{1,5}))$/i);
     if (pageMatch) {
       currentPage = parseInt(pageMatch[1] || pageMatch[2], 10);
+      if (buffer) marks.push({ pos: buffer.length + 1, page: currentPage });
       cursor += lineLen;
       continue;
     }
@@ -350,7 +365,10 @@ function splitIntoSemanticChunks(params: {
       continue;
     }
 
-    if (!buffer) bufferStart = cursor;
+    if (!buffer) {
+      bufferStart = cursor;
+      marks = [{ pos: 0, page: currentPage }];
+    }
     buffer += (buffer ? '\n' : '') + rawLine;
     cursor += lineLen;
 
@@ -379,8 +397,7 @@ function splitIntoSemanticChunks(params: {
         chunkIndex: idx,
         chapter: seg.chapter,
         section: seg.section,
-        pageStart: seg.page,
-        pageEnd: seg.page,
+        ...pageRange(seg.marks, 0, seg.text.length),
         charStart: seg.charStart,
         charEnd: seg.charEnd,
         text: seg.text,
@@ -400,7 +417,9 @@ function splitIntoSemanticChunks(params: {
           if (lastPeriod > pos + TARGET_CHARS * 0.6) sliceEnd = lastPeriod + 1;
           else if (lastSpace > pos + TARGET_CHARS * 0.6) sliceEnd = lastSpace;
         }
-        const chunkText = seg.text.slice(pos, sliceEnd).trim();
+        const rawSlice = seg.text.slice(pos, sliceEnd);
+        const chunkText = rawSlice.trim();
+        const textFrom = pos + (rawSlice.length - rawSlice.trimStart().length);
         if (chunkText.length >= 20) {
           const meta = extractMetadataFromChunk(chunkText);
           chunks.push({
@@ -416,8 +435,7 @@ function splitIntoSemanticChunks(params: {
             chunkIndex: idx,
             chapter: seg.chapter,
             section: seg.section,
-            pageStart: seg.page,
-            pageEnd: seg.page,
+            ...pageRange(seg.marks, textFrom, textFrom + chunkText.length),
             charStart: seg.charStart + pos,
             charEnd: seg.charStart + sliceEnd,
             text: chunkText,

@@ -13,7 +13,8 @@
  *
  * Coleções no Firestore (escrita só pelo servidor):
  *   rag_books/{bookId}            — ficha de cada obra
- *   rag_chunks/{bookId}__{nnn}     — fragmentos da obra, em blocos de até ~800 KB
+ *   rag_chunks/{bookId}__{ger}__{nnn} — fragmentos da obra, em blocos de até ~800 KB
+ *                                    (a ficha aponta a geração válida em chunkGen)
  *   rag_meta/graph                 — grafo de conceitos
  *   rag_meta/audit                 — histórico de auditorias
  *   rag_meta/state                 — número de revisão (para recarregar o cache)
@@ -103,6 +104,7 @@ const mem = {
   graph: emptyGraph(),
   audit: [] as AuditHistoryEntry[],
   chunks: new Map<string, RagChunk[]>(),
+  chunkGens: new Map<string, string>(),
   dirtyBooks: new Set<string>(),
   dirtyChunks: new Set<string>(),
   deletedBooks: new Set<string>(),
@@ -188,12 +190,19 @@ async function loadFromFirestore(): Promise<void> {
     db().collection(META_COL).doc('audit').get(),
   ]);
 
-  const catalog: RagBookRecord[] = booksSnap.docs.map((d: any) => d.data() as RagBookRecord);
+  const chunkGens = new Map<string, string>();
+  const catalog: RagBookRecord[] = booksSnap.docs.map((d: any) => {
+    const { chunkGen, ...book } = d.data();
+    if (chunkGen) chunkGens.set(book.bookId, String(chunkGen));
+    return book as RagBookRecord;
+  });
   catalog.sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
 
   const shardsByBook = new Map<string, Array<{ part: number; data: string }>>();
   for (const d of chunksSnap.docs) {
     const v = d.data();
+    // Ignora blocos de uma gravação interrompida ou já substituída.
+    if ((v.gen || '') !== (chunkGens.get(v.bookId) || '')) continue;
     if (!shardsByBook.has(v.bookId)) shardsByBook.set(v.bookId, []);
     shardsByBook.get(v.bookId)!.push({ part: Number(v.part), data: String(v.data) });
   }
@@ -209,6 +218,7 @@ async function loadFromFirestore(): Promise<void> {
 
   mem.catalog = catalog;
   mem.chunks = chunks;
+  mem.chunkGens = chunkGens;
   mem.graph = graphSnap.exists && graphSnap.data()?.json ? JSON.parse(graphSnap.data().json) : emptyGraph();
   mem.audit = auditSnap.exists && Array.isArray(auditSnap.data()?.history) ? auditSnap.data().history : [];
   mem.revision = revision;
@@ -231,11 +241,12 @@ export async function ragReady(): Promise<void> {
   await loadingPromise;
 }
 
-async function deleteChunkDocs(bookId: string): Promise<void> {
+async function deleteChunkDocs(bookId: string, keepGen?: string): Promise<void> {
   const snap = await db().collection(CHUNKS_COL).where('bookId', '==', bookId).get();
   let batch = db().batch();
   let n = 0;
   for (const d of snap.docs) {
+    if (keepGen && d.data().gen === keepGen) continue;
     batch.delete(d.ref);
     if (++n % 400 === 0) {
       await batch.commit();
@@ -257,20 +268,30 @@ export async function ragFlush(): Promise<void> {
     await deleteChunkDocs(bookId);
   }
 
+  const newGens = new Map<string, string>();
   for (const bookId of mem.dirtyChunks) {
     if (mem.deletedBooks.has(bookId)) continue;
     const shards = shardChunks(mem.chunks.get(bookId) || []);
-    await deleteChunkDocs(bookId);
+    // Grava a versão nova ao lado da antiga. A antiga só é apagada depois que a
+    // ficha passa a apontar para a nova: uma queda no meio nunca perde a obra.
+    const gen = crypto.randomUUID().slice(0, 8);
     for (let i = 0; i < shards.length; i++) {
-      const id = `${bookId}__${String(i).padStart(3, '0')}`;
-      await db().collection(CHUNKS_COL).doc(id).set({ bookId, part: i, data: shards[i], updatedAt: new Date().toISOString() });
+      const id = `${bookId}__${gen}__${String(i).padStart(3, '0')}`;
+      await db().collection(CHUNKS_COL).doc(id).set({ bookId, gen, part: i, data: shards[i], updatedAt: new Date().toISOString() });
     }
+    newGens.set(bookId, gen);
   }
 
-  for (const bookId of mem.dirtyBooks) {
+  for (const bookId of new Set([...mem.dirtyBooks, ...newGens.keys()])) {
     if (mem.deletedBooks.has(bookId)) continue;
     const book = mem.catalog.find((b) => b.bookId === bookId);
-    if (book) await db().collection(BOOKS_COL).doc(bookId).set(JSON.parse(JSON.stringify(book)));
+    if (!book) continue;
+    const chunkGen = newGens.get(bookId) || mem.chunkGens.get(bookId);
+    await db().collection(BOOKS_COL).doc(bookId).set(JSON.parse(JSON.stringify({ ...book, chunkGen })));
+    if (newGens.has(bookId)) {
+      mem.chunkGens.set(bookId, newGens.get(bookId)!);
+      await deleteChunkDocs(bookId, chunkGen);
+    }
   }
 
   if (mem.dirtyGraph) {

@@ -510,7 +510,7 @@ function buildStructuredLocalInterpretation(
       <h3>🎩 Leitura Oracular — Zé Pelintra Carioca</h3>
       <p>Consulente: <strong>${natal.fullName}</strong> — Data de Nascimento: <strong>${natal.birthDate}</strong></p>
       ${body}
-      <p><strong>Reflexão de Zé Pelintra Carioca:</strong> Pés no chão, cabeça erguida e olho aberto nos fatos. O jogo aponta tendências e símbolos para ajudar você a enxergar melhor a situação — quem escolhe o próximo passo é sempre você. <em>(Experiência digital de entretenimento e orientação espiritual baseada em IA.)</em></p>
+      <p><strong>Reflexão de Zé Pelintra Carioca:</strong> Pés no chão, cabeça erguida e olho aberto nos fatos. O jogo aponta tendências e símbolos para ajudar você a enxergar melhor a situação — quem escolhe o próximo passo é sempre você.</p>
     </div>
   `;
 }

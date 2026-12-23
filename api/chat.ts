@@ -28,6 +28,7 @@ import {
 } from '../serverlib/services/spiritualProfileService.js';
 import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPersona.js';
 import { deepQuery as queryRagBrain, loadCatalog as loadRagCatalog } from '../serverlib/services/ragService.js';
+import { CRISIS_REPLY, isCrisisMessage, isSensitivePassage } from '../serverlib/services/careService.js';
 import { ragReady } from '../serverlib/services/ragStore.js';
 
 export type ChatMessageType = 'CONVERSATION' | 'SUPPORT' | 'ORACLE_QUESTION' | 'ORACLE_FOLLOWUP';
@@ -116,6 +117,18 @@ export default async function handler(req: Request, res: Response) {
   }
 
   const { message, history, pomboGiraName, idempotencyKey } = parseResult.data;
+
+  // Antes de tudo: sofrimento grave não vira consulta, nem cobrança.
+  if (isCrisisMessage(message)) {
+    return res.status(200).json({
+      reply: CRISIS_REPLY,
+      creditsCost: 0,
+      newCreditsBalance: user.credits,
+      messageType: 'SUPPORT',
+      isFallback: false,
+    });
+  }
+
   const activeName = pomboGiraName || 'Zé Pelintra Carioca das Almas';
 
   // 1. Classify Message Type: CONVERSATION, SUPPORT, ORACLE_QUESTION, ORACLE_FOLLOWUP
@@ -253,11 +266,12 @@ try {
   try {
     await ragReady();
     if (loadRagCatalog().length > 0) {
-      const ragRes = await queryRagBrain({ query: message, limit: 5, useAiSynthesis: false });
-      if (ragRes.hits.length > 0) {
+      const ragRes = await queryRagBrain({ query: message, limit: 15, useAiSynthesis: false });
+      const hits = ragRes.hits.filter((h) => !isSensitivePassage(h)).slice(0, 5);
+      if (hits.length > 0) {
         ragContextBlock = [
           '\n--- REFERÊNCIAS DO CÉREBRO RAG (NÃO INVENTAR CITAÇÕES; SEPARAR DOUTRINAS) ---',
-          ...ragRes.hits.map(
+          ...hits.map(
             (h, idx) =>
               `${idx + 1}. ${h.citationLabel} [${h.epistemicType}]: "${h.excerpt.slice(0, 700).replace(/\s+/g, ' ').trim()}"`
           ),

@@ -14,6 +14,7 @@ import { drawBaralhoCigano } from '../src/oraculos/baralhoCiganoEngine.js';
 import { drawBaralhoTradicional } from '../src/oraculos/baralhoTradicionalEngine.js';
 import { tossThreeCoins } from '../src/oraculos/moedasEngine.js';
 import { rollThreeDice } from '../src/oraculos/dadosEngine.js';
+import { CRISIS_REPLY, isCrisisMessage } from '../serverlib/services/careService.js';
 import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPersona.js';
 import {
   saveOracleReading,
@@ -97,6 +98,11 @@ export default async function handler(req: Request, res: Response) {
         code: 'NOT_FOUND',
       });
     }
+  }
+
+  // Sofrimento grave não vira consulta, nem cobrança.
+  if (isCrisisMessage(question)) {
+    return res.status(422).json({ error: CRISIS_REPLY, code: 'CARE_FIRST' });
   }
 
   // IdempotencyKey is strictly mandatory for any new paid reading consultation

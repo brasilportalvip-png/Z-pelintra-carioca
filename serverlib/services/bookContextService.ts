@@ -20,14 +20,14 @@ export interface BookQuestion {
   /** Lê o capítulo inteiro com esse nome e escolhe as partes úteis para consulta. */
   wholeChapter?: boolean;
   /** Lê a seção inteira cujo título começa assim (ex.: "13 —"), dentro do capítulo certo. */
-  wholeSection?: { chapter: RegExp; start: RegExp };
+  wholeSection?: { chapter: RegExp; start: RegExp; keep?: RegExp };
   /** Pergunta livre num jogo de odù: não traz o capítulo de outro odù. */
   onlyOdus?: string[];
 }
 
 const TIMEOUT_MS = 9_000;
-const MAX_QUESTIONS = 18; // a consulta completa junta todos os jogos
-const MAX_PASSAGES = 24;
+const MAX_QUESTIONS = 20; // a consulta completa junta todos os jogos
+const MAX_PASSAGES = 28;
 const PASSAGE_CHARS = 1_800; // o fragmento inteiro, sem cortar o livro
 
 const plain = (t: string) => normalizeText(t).replace(/[^a-z0-9]+/g, ' ').trim();
@@ -85,6 +85,17 @@ export function oracleBookQuestions(raw: OracleRawResult, question: string): Boo
         query: `O jogo de búzios os odù ${raw.buzios.oduName} ${alias} ${open} búzios abertos o que é, o que diz, quem responde, ebó`,
         wholeSection: { chapter: /^o jogo de b[uú]zios \(I[IV]+\)/i, start: new RegExp(`^${open}\\s*—`) },
         topic: /b[uú]zios/i,
+        take: 5,
+      });
+      // O que leva o ebó deste odù, o que vai em todo ebó e os cuidados de quem passa.
+      list.push({
+        query: 'O jogo de búzios os ebós de odù o que leva cada ebó complementos onde se entrega cuidados',
+        names: ['Os ebós de odù'],
+        wholeSection: {
+          chapter: /^o jogo de b[uú]zios \(I\)/i,
+          start: /^os eb[oó]s de od[uù]/i,
+          keep: new RegExp(`^\\s*(O que vai em todo eb[oó]|Os cuidados de todo eb[oó]|${open}\\s+\\p{Lu})`, 'mu'),
+        },
         take: 5,
       });
     }
@@ -195,7 +206,7 @@ async function chapterPassages(hits: RagSearchHit[], q: BookQuestion): Promise<P
 
 /** A seção inteira, na ordem do livro. Se o livro não tiver, volta para a busca comum. */
 async function sectionPassages(hits: RagSearchHit[], q: BookQuestion): Promise<Passage[]> {
-  const { chapter, start } = q.wholeSection!;
+  const { chapter, start, keep } = q.wholeSection!;
   const found = hits.find((h) => chapter.test(h.chapter) && start.test(h.section)) || hits.find((h) => chapter.test(h.chapter));
   if (!found) return pickPassages(hits, { ...q, take: 1 });
   const index = Number(/_c(\d+)$/.exec(found.chunkId)?.[1] || 0);
@@ -203,7 +214,7 @@ async function sectionPassages(hits: RagSearchHit[], q: BookQuestion): Promise<P
     ? await cloudAround(found.bookId, index, 35)
     : loadBookChunks(found.bookId).slice(Math.max(0, index - 35), index + 36);
   const passages = around
-    .filter((c) => chapter.test(c.chapter) && start.test(c.section))
+    .filter((c) => chapter.test(c.chapter) && start.test(c.section) && (!keep || keep.test(c.text)))
     .slice(0, q.take)
     .map((c) => ({
       chunkId: c.chunkId,

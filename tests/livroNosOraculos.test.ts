@@ -25,6 +25,7 @@ const LIVRO = [
   '[Página 70]\n# Os doze signos\n\n• Áries — ARIES-CERTO Elemento: Fogo; palavras-chave: iniciativa\n\n• Touro — TOURO-CERTO Elemento: Terra; palavras-chave: paciência\n',
   '[Página 80]\n# 6 — Obará (Obara)\n\n• Abertos: 6. OBARA-CERTO Orixás: Xangô. Fala de riqueza depois da humilhação.\n',
   '[Página 85]\n# O jogo de búzios (III): os odù de seis a nove\n\n## 6 — Ọ̀bàrà\n\n' + Array.from({ length: 4 }, (_, i) => `PARTE-${i + 1} do capítulo. ${'Palavra do odù sobre o caminho da pessoa. '.repeat(30)}`).join('\n\n') + '\n\n## 7 — Òdí\n\nOUTRO-ODU que não saiu no jogo de búzios.\n',
+  '[Página 84]\n# O jogo de búzios (I): a abertura\n\n## Os ebós de odù\n\nO que vai em todo ebó de odù. TODO-EBO alguidar, pemba e morim.\n\n' + 'Outro assunto da casa. '.repeat(70) + '\n\n6 Ọ̀bàrà — EBO-DO-OBARA uma abóbora moranga perfeita\n\n' + 'Mais um assunto da casa. '.repeat(70) + '\n\n7 Òdí — EBO-DE-ODI garrafa de cachaça\n',
   '[Página 90]\n# Os oráculos de dados\n\n• Os dados: DADOS-CERTO lançam-se três dados e cada soma tem um sentido.\n',
   '[Página 95]\n# I Ching\n\n## As três moedas\n\nJogam-se três moedas juntas, MOEDAS-CERTO, seis vezes, cara e coroa.\n',
 ].join('\n');
@@ -82,6 +83,9 @@ describe('Todos os oráculos consultam o livro', () => {
     const texto = await contexto({ buzios: { oduName: 'Òbàrà', openCount: 6 } });
     for (const parte of ['OBARA-CERTO', 'PARTE-1', 'PARTE-2', 'PARTE-3', 'PARTE-4']) expect(texto).toContain(parte);
     expect(texto).not.toContain('OUTRO-ODU');
+    expect(texto).toContain('TODO-EBO');
+    expect(texto).toContain('EBO-DO-OBARA');
+    expect(personalidadeZePelintraSuprema()).toContain('não vira tarefa da pessoa');
   });
 
   it('nenhum assunto do livro é filtrado, e o sentido é o do livro', async () => {

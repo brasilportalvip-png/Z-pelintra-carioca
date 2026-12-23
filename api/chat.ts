@@ -203,7 +203,7 @@ if (opCheck.status === 'processing') {
   if (requiredCredits === 0) {
     let supportText = '';
     if (messageType === 'SUPPORT') {
-      supportText = `Salve, ${user.fullName || 'parceiro(a)'}. O portal Zé Pelintra Carioca é um espaço de entretenimento e orientação espiritual. Oferecemos consultas ao Tarot, Baralho Cigano, Baralho Tradicional, Búzios, Moedas, Dados, Odù Ifá, Numerologia, Cabala e Astrologia — cada consulta paga custa exatamente 5 créditos (pacotes a partir de R$ 50 / 30 créditos na aba "Créditos"). Agrados via LivePix (https://livepix.gg/portalvipbrasil) são 100% voluntários e nunca bloqueiam o uso do app.`;
+      supportText = `Salve, ${user.fullName || 'parceiro(a)'}. O portal Zé Pelintra Carioca é um espaço de entretenimento e orientação espiritual. Oferecemos consultas ao Tarot, Baralho Cigano, Baralho Tradicional, Búzios, Moedas, Dados, Odù Ifá, Numerologia, Cabala e Astrologia — cada consulta paga custa exatamente 5 créditos (pacotes a partir de R$ 50 / 30 créditos na aba "Créditos"). Agrados via LivePix (https://livepix.gg/portalvipbrasil) são 100% voluntários e nunca bloqueiam o uso do app. Na aba "Oráculos" você também encontra: Ifá dos 256 Odùs, Búzios Completo, 22 Letras da Cabala, 72 Anjos, 72 Daimons e Lua e Céu de Agora, por 5 créditos cada.`;
     } else {
       supportText = `Salve, ${user.fullName || 'parceiro(a) de caminhada'}. ${temporal.greeting}! Puxa a cadeira e fica à vontade. Quando quiser abrir uma reflexão ou consultar os oráculos comigo, manda tua pergunta com clareza (cada consulta oracular utiliza 5 créditos).`;
     }

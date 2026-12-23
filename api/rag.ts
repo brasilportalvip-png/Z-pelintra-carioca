@@ -5,7 +5,6 @@ import {
   auditBrain,
   deepQuery,
   deleteBook,
-  embedPendingChunks,
   exportMemory,
   importMemory,
   ingestBatch,
@@ -13,7 +12,22 @@ import {
   loadCatalog,
   loadGraph,
 } from '../serverlib/services/ragService.js';
-import { ragBackend, ragFlush, ragReady } from '../serverlib/services/ragStore.js';
+import {
+  cloudAudit,
+  cloudBook,
+  cloudCatalog,
+  cloudDelete,
+  cloudExportBook,
+  cloudGraph,
+  cloudImport,
+  cloudIngest,
+  cloudPending,
+  cloudPrepare,
+  cloudQuery,
+  isCloudBrain,
+  isQuotaError,
+  QUOTA_MESSAGE,
+} from '../serverlib/services/ragCloud.js';
 import { requireAdmin, requireAuth, type AuthenticatedRequest } from '../serverlib/middleware/auth.js';
 import { DescribeSchema, describeBook } from '../serverlib/services/ragDescribeService.js';
 import { logger } from '../serverlib/services/logger.js';
@@ -71,8 +85,6 @@ async function authorizeRag(
   if (isProd || hasAdminConfig) {
     const authReq = req as AuthenticatedRequest;
     const ok = mode === 'admin' ? await requireAdmin(authReq, res) : await requireAuth(authReq, res);
-    // Só depois de autorizado carrega o cérebro do armazenamento permanente (Firestore).
-    if (ok) await ragReady();
     return { ok, localPreviewMode: false };
   }
 
@@ -83,8 +95,11 @@ async function authorizeRag(
   return { ok: true, localPreviewMode: true };
 }
 
+const loadCatalogEntry = (cloud: boolean, bookId: string) => (cloud ? undefined : loadCatalog().find((b) => b.bookId === bookId));
+
 export default async function handler(req: Request, res: Response) {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  const cloud = isCloudBrain();
   const action = String(req.query?.action || req.body?.action || 'status');
 
   try {
@@ -95,11 +110,12 @@ export default async function handler(req: Request, res: Response) {
       if (!auth.ok) return;
 
       if (action === 'status' || action === 'catalog') {
-        const catalog = loadCatalog();
-        const graph = loadGraph();
+        const catalog = cloud ? await cloudCatalog() : loadCatalog();
+        const graph = cloud ? await cloudGraph() : loadGraph();
         return res.status(200).json({
           localPreviewMode: auth.localPreviewMode,
-          storage: ragBackend(),
+          storage: cloud ? 'firestore' : 'arquivo_local',
+          searchPending: cloud ? await cloudPending() : false,
           areas: RELIGIOUS_AREAS,
           totalBooks: catalog.length,
           totalChunks: catalog.reduce((acc, b) => acc + b.chunkCount, 0),
@@ -114,24 +130,26 @@ export default async function handler(req: Request, res: Response) {
         if (!/^[a-zA-Z0-9_-]{3,80}$/.test(bookId)) {
           return res.status(400).json({ error: 'bookId inválido.' });
         }
-        const catalog = loadCatalog();
-        const book = catalog.find((b) => b.bookId === bookId);
-        if (!book) return res.status(404).json({ error: 'Obra não encontrada.' });
-        const chunks = loadBookChunks(bookId);
-        return res.status(200).json({ localPreviewMode: auth.localPreviewMode, book, chunks });
+        const book = loadCatalogEntry(cloud, bookId);
+        const found = cloud ? await cloudBook(bookId, 80) : book && { book, chunks: loadBookChunks(bookId) };
+        if (!found) return res.status(404).json({ error: 'Obra não encontrada.' });
+        return res.status(200).json({ localPreviewMode: auth.localPreviewMode, ...found });
       }
 
       if (action === 'graph') {
-        return res.status(200).json({ localPreviewMode: auth.localPreviewMode, graph: loadGraph() });
+        return res.status(200).json({ localPreviewMode: auth.localPreviewMode, graph: cloud ? await cloudGraph() : loadGraph() });
       }
 
       if (action === 'audit') {
-        const audit = auditBrain();
-        await ragFlush();
+        const audit = cloud ? await cloudAudit() : auditBrain();
         return res.status(200).json({ localPreviewMode: auth.localPreviewMode, audit });
       }
 
       if (action === 'export') {
+        if (cloud) {
+          const one = await cloudExportBook(String(req.query?.bookId || ''));
+          return one ? res.status(200).json(one) : res.status(404).json({ error: 'Obra não encontrada.' });
+        }
         const bundle = exportMemory();
         res.setHeader('Content-Disposition', `attachment; filename="cerebro_religioso_${new Date().toISOString().slice(0, 10)}.json"`);
         return res.status(200).json(bundle);
@@ -149,7 +167,7 @@ export default async function handler(req: Request, res: Response) {
         if (!parsed.success) {
           return res.status(400).json({ error: 'Parâmetros de consulta inválidos.', details: parsed.error.format() });
         }
-        const result = await deepQuery(parsed.data);
+        const result = cloud ? await cloudQuery(parsed.data) : await deepQuery(parsed.data);
         return res.status(200).json({ localPreviewMode: auth.localPreviewMode, ...result });
       }
 
@@ -169,8 +187,7 @@ export default async function handler(req: Request, res: Response) {
         if (!parsed.success) {
           return res.status(400).json({ error: 'Dados do lote inválidos.', details: parsed.error.format() });
         }
-        const result = await ingestBatch(parsed.data.items, parsed.data.batchId);
-        await ragFlush();
+        const result = await (cloud ? cloudIngest : ingestBatch)(parsed.data.items, parsed.data.batchId);
         return res.status(200).json({ localPreviewMode: auth.localPreviewMode, ...result });
       }
 
@@ -179,8 +196,7 @@ export default async function handler(req: Request, res: Response) {
         if (!bundle) {
           return res.status(400).json({ error: 'Envie o objeto bundle para importação.' });
         }
-        const result = importMemory(bundle);
-        await ragFlush();
+        const result = cloud ? await cloudImport(bundle) : importMemory(bundle);
         return res.status(200).json({ localPreviewMode: auth.localPreviewMode, ...result });
       }
 
@@ -189,17 +205,17 @@ export default async function handler(req: Request, res: Response) {
         if (!parsed.success) {
           return res.status(400).json({ error: 'bookId inválido.' });
         }
-        const deleted = deleteBook(parsed.data.bookId);
+        const deleted = cloud ? await cloudDelete(parsed.data.bookId) : deleteBook(parsed.data.bookId);
         if (!deleted) return res.status(404).json({ error: 'Obra não encontrada.' });
-        await ragFlush();
         return res.status(200).json({ localPreviewMode: auth.localPreviewMode, deleted: true });
       }
 
-      if (action === 'embed') {
-        const max = Math.max(10, Math.min(400, Number(req.body?.maxChunks) || 200));
-        const result = await embedPendingChunks(max);
-        await ragFlush();
-        return res.status(200).json({ localPreviewMode: auth.localPreviewMode, ...result });
+      // Um passo do preparo da busca; a tela chama de novo até `done`.
+      if (action === 'prepare') {
+        const status = cloud
+          ? await cloudPrepare()
+          : { done: true, stage: 'pronto', message: 'No modo local a busca já está pronta.', totalChunks: 0, embeddedChunks: 0 };
+        return res.status(200).json(status);
       }
 
       return res.status(400).json({ error: 'Ação POST inválida.' });
@@ -208,6 +224,7 @@ export default async function handler(req: Request, res: Response) {
     return res.status(405).json({ error: 'Método não permitido.' });
   } catch (err: any) {
     logger.error('RAG API error', err);
+    if (isQuotaError(err)) return res.status(503).json({ error: QUOTA_MESSAGE, code: 'DAILY_QUOTA' });
     return res.status(500).json({ error: err?.message || 'Erro interno no Cérebro RAG.' });
   }
 }

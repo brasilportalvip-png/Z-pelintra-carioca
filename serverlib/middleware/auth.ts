@@ -140,6 +140,14 @@ export async function requireAuth(req: AuthenticatedRequest, res: Response, next
     req.hasAdminClaim = Boolean(tokenPayload.admin);
   } catch (error: any) {
     console.error('[requireAuth] Error fetching user doc:', error);
+    if (error?.code === 8 || /RESOURCE_EXHAUSTED/.test(String(error?.message))) {
+      res.status(503).json({
+        error: 'O portal atingiu o limite de uso de hoje e volta de madrugada, entre 4h e 5h. Seus créditos estão guardados.',
+        code: 'DAILY_QUOTA',
+        correlationId: req.correlationId,
+      });
+      return false;
+    }
     res.status(500).json({
       error: 'Erro interno ao validar perfil do usuário.',
       code: 'INTERNAL_ERROR',

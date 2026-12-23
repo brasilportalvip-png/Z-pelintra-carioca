@@ -140,7 +140,7 @@ export const LoveCompatibility: React.FC = () => {
           Compatibilidade Amorosa Sagrada
         </h2>
         <p className="text-xs md:text-sm text-gray-300 max-w-xl mx-auto mt-2">
-          Dois nomes, duas datas e a mesa do Zé: mapa natal, numerologia, cabala, astrologia e tarot cruzados pra ver se essa história tem samba.
+          Dois nomes, duas datas e a mesa do Zé: mapa natal, numerologia, cabala, astrologia e tarot cruzados para mostrar a sintonia do casal.
         </p>
       </div>
 

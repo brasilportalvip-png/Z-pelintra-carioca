@@ -187,7 +187,7 @@ function AppContent() {
                 Zé Pelintra Carioca — Portal das Almas
               </span>
               <p className="text-[11px] text-gray-400 mt-1 max-w-md">
-                Papo reto, respeito a todas as crenças e cada um dono do seu caminho.
+                Conversa franca, respeito a todas as crenças e ao livre-arbítrio.
               </p>
             </div>
 

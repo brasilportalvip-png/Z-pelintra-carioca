@@ -46,7 +46,7 @@ export const ConversationsPanel: React.FC<Props> = ({ history, currentId, onOpen
       await onDelete(c);
       setAsking(null);
     } catch (err: any) {
-      setError(err?.message || 'Não deu pra apagar agora. Tenta de novo.');
+      setError(err?.message || 'Não foi possível apagar agora. Tente de novo.');
     } finally {
       setBusy(false);
     }
@@ -74,7 +74,7 @@ export const ConversationsPanel: React.FC<Props> = ({ history, currentId, onOpen
                   <p className="text-xs text-gray-200">Apagar esta conversa de vez? Os créditos usados não voltam.</p>
                   <div className="mt-2 flex justify-center gap-2">
                     <button type="button" disabled={busy} onClick={() => remove(c)} className="min-h-[40px] rounded-lg bg-red-700 px-4 text-xs font-bold text-white disabled:opacity-50 cursor-pointer">{busy ? 'Apagando...' : 'Apagar'}</button>
-                    <button type="button" disabled={busy} onClick={() => setAsking(null)} className="min-h-[40px] rounded-lg border border-white/20 px-4 text-xs text-gray-200 cursor-pointer">Deixa quieto</button>
+                    <button type="button" disabled={busy} onClick={() => setAsking(null)} className="min-h-[40px] rounded-lg border border-white/20 px-4 text-xs text-gray-200 cursor-pointer">Cancelar</button>
                   </div>
                 </div>
               ) : (

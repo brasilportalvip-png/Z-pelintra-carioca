@@ -523,7 +523,7 @@ export const Readings: React.FC = () => {
               Oráculos & Consultas do Destino
             </h2>
             <p className="text-xs md:text-sm text-gray-300 max-w-xl mx-auto mt-2">
-              Escolhe teu jogo e manda a pergunta. Quer a mesa inteira de uma vez? Vai de Consulta Premium, que junta tudo num dossiê só.
+              Escolha o seu jogo e faça a pergunta. Para ver a mesa inteira de uma vez, a Consulta Premium reúne tudo em um só dossiê.
             </p>
           </div>
 

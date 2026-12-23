@@ -156,7 +156,7 @@ export const PomboGiras: React.FC = () => {
           Falange da Malandragem & Guardiões
         </h2>
         <p className="text-xs md:text-sm text-gray-300 max-w-xl mx-auto mt-2">
-          Chega com respeito que a casa te apresenta: Zé Pelintra, as Pombagiras, os Exus e o povo cigano, com o ponto, a oferenda e a firmeza de cada um.
+          Chegue com respeito e conheça a casa: Zé Pelintra, as Pombagiras, os Exus e o povo cigano, com o ponto, a oferenda e a firmeza de cada um.
         </p>
       </div>
 

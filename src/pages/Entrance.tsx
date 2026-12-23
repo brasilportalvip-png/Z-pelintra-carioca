@@ -61,9 +61,9 @@ export const Entrance: React.FC = () => {
                 id="mp_subtitle"
                 className="mt-4 max-w-xl text-sm leading-relaxed text-gray-200 sm:text-base"
               >
-                Chapéu preto de faixa vermelha, terno na beca, sorriso largo e papo reto.
-                Chega junto pra falar de amor, trampo, justiça, proteção e caminho aberto com
-                quem sabe a diferença entre verdade e caô.
+                Chapéu preto de faixa vermelha, terno alinhado e sorriso sereno. Malandro na esperteza,
+                senhor no respeito. Converse sobre amor, trabalho, justiça, proteção e caminhos com
+                quem sabe separar a verdade da ilusão.
               </p>
 
               {/* Dynamic Mood Quote */}
@@ -99,10 +99,10 @@ export const Entrance: React.FC = () => {
               </div>
 
               <p className="text-xs font-medium text-[#F5D67A] tabular-nums">
-                07 créditos grátis ao criar tua conta · Cada consulta usa 5 créditos
+                07 créditos grátis ao criar sua conta · Cada consulta usa 5 créditos
               </p>
               <a href="#livro" className="inline-block text-sm font-semibold text-gray-100 underline decoration-[#D4AF37] underline-offset-4 hover:text-[#F5D67A]">
-                Conhece o livro da casa? São 3.985 páginas ↓
+                Conheça o livro da casa: 3.985 páginas ↓
               </a>
             </div>
           </div>
@@ -191,7 +191,7 @@ export const Entrance: React.FC = () => {
             <MessageCircle className="mb-3 h-5 w-5 text-[#F5D67A]" />
             <h3 className="font-serif text-base font-bold text-white">Papo Reto no Chat</h3>
             <p className="mt-1.5 text-xs leading-relaxed text-gray-300">
-              Resposta na lata, com a manha do malandro carioca. Sem enrolação e sem passar a mão na tua cabeça.
+              Respostas diretas, com a sabedoria do malandro carioca. Sem enrolação e com respeito.
             </p>
           </div>
 
@@ -207,7 +207,7 @@ export const Entrance: React.FC = () => {
             <Heart className="mb-3 h-5 w-5 text-[#F5D67A]" />
             <h3 className="font-serif text-base font-bold text-white">Sinastria e Caminhos</h3>
             <p className="mt-1.5 text-xs leading-relaxed text-gray-300">
-              Bota os dois nomes na mesa e vê se é paixão de verdade ou só fogo de palha.
+              Coloque os dois nomes na mesa e veja com clareza o que existe entre vocês.
             </p>
           </div>
 
@@ -215,7 +215,7 @@ export const Entrance: React.FC = () => {
             <Shield className="mb-3 h-5 w-5 text-[#F5D67A]" />
             <h3 className="font-serif text-base font-bold text-white">App Instalável & Seguro</h3>
             <p className="mt-1.5 text-xs leading-relaxed text-gray-300">
-              Bota o Zé no teu celular: conta protegida, conversa guardada e pagamento pelo Mercado Pago.
+              Tenha Seu Zé no celular, com conta protegida, conversas guardadas e pagamento pelo Mercado Pago.
             </p>
           </div>
         </section>
@@ -225,14 +225,14 @@ export const Entrance: React.FC = () => {
           <div className="flex flex-col justify-between gap-4 border-b border-white/10 pb-6 md:flex-row md:items-end">
             <div>
               <p className="text-xs font-semibold text-[#F5D67A]">
-                Só pra quem quer · LivePix oficial
+                Voluntário · LivePix oficial
               </p>
               <h2 className="mt-1 font-serif text-2xl font-bold text-white sm:text-3xl">
                 Agrados & Presentes de Seu Zé
               </h2>
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-gray-300">
-                Gostou da prosa e quer ver o Zé bem servido? Whisky, cerveja gelada, charuto de chocolate,
-                calabresa acebolada com limão, vela de 7, 17 ou 21 dias: escolhe aí e fortalece a casa pelo LivePix.
+                Gostou da conversa e quer ver Seu Zé bem servido? Uísque, cerveja gelada, charuto de chocolate,
+                calabresa acebolada com limão ou vela de 7, 17 ou 21 dias: escolha e envie pelo LivePix.
               </p>
             </div>
 

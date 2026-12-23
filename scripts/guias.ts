@@ -77,7 +77,7 @@ export const GUIAS: Guia[] = [
   {
     slug: 'numerologia-do-nome', titulo: 'Numerologia: como calcular o seu número do caminho de vida',
     descricao: 'Aprenda a calcular o número do caminho de vida pela data de nascimento, com exemplo passo a passo, e o que cada número de 1 a 9 costuma indicar.',
-    h1: 'Numerologia: o número do caminho de vida', chamada: 'Pega papel e caneta que a conta é mole.',
+    h1: 'Numerologia: o número do caminho de vida', chamada: 'Papel e caneta na mão: a conta é simples.',
     partes: [
       { t: 'Como fazer a conta', p: ['Some todos os algarismos da sua data de nascimento e vá somando o resultado até sobrar um só. Exemplo: 15/05/1990 fica 1+5+0+5+1+9+9+0 = 30, e 3+0 = 3. O caminho de vida é 3.', 'Muitas escolas não reduzem 11, 22 e 33, chamados de números mestres.'] },
       { t: 'O que cada número costuma indicar', p: ['Pense neles como um tema que se repete na vida, não como um destino fechado.'], lista: ['1: iniciativa e independência', '2: parceria e escuta', '3: comunicação e alegria', '4: trabalho e estrutura', '5: mudança e liberdade', '6: família e cuidado', '7: estudo e silêncio', '8: dinheiro e poder', '9: entrega e fechamento de ciclo'] },
@@ -137,7 +137,7 @@ export const GUIAS: Guia[] = [
   {
     slug: 'compatibilidade-amorosa', titulo: 'Compatibilidade amorosa: signos, números e cartas do casal',
     descricao: 'Como funciona a compatibilidade amorosa por nome e data de nascimento: signo, numerologia, cabala e tarot do casal, e o que ela não diz.',
-    h1: 'Compatibilidade amorosa', chamada: 'Paixão de verdade ou fogo de palha? Bota os dois nomes na mesa.',
+    h1: 'Compatibilidade amorosa', chamada: 'Os dois nomes na mesa, com clareza e respeito.',
     partes: [
       { t: 'O que entra na conta', p: ['A Sintonia Amorosa cruza o nome completo e a data de nascimento das duas pessoas: os signos, os números de cada um, a cabala e uma tiragem de tarot para o casal.'] },
       { t: 'O que o resultado mostra', p: ['Onde vocês se entendem fácil, onde dá faísca e o que cada um precisa ceder. Porcentagem alta não segura namoro sozinha, e porcentagem baixa não condena ninguém.'] },
@@ -149,7 +149,7 @@ export const GUIAS: Guia[] = [
   {
     slug: 'exus-e-pombagiras', titulo: 'Exus e Pombagiras: quem são Tranca-Rua, Maria Padilha e a falange',
     descricao: 'Quem são os Exus e Pombagiras da umbanda, por que Exu não é o diabo e quem são Tranca-Rua, Maria Padilha, Maria Mulambo e a Cigana.',
-    h1: 'Exus e Pombagiras', chamada: 'Guardiões da rua, da encruzilhada e do cemitério. Chega com respeito que a casa te apresenta.',
+    h1: 'Exus e Pombagiras', chamada: 'Guardiões da rua, da encruzilhada e do cemitério. Conheça-os com respeito.',
     partes: [
       { t: 'Exu não é o diabo', p: ['Exu é, para os iorubás, o orixá mensageiro: sem ele nenhuma oferenda chega. A imagem de diabo foi colocada por missionários que não entenderam o que viam. Na umbanda, chamamos de Exus e Pombagiras os espíritos que trabalham na linha da esquerda, abrindo caminho e cobrando o certo.'] },
       { t: 'Alguns nomes conhecidos', p: ['Cada um tem seu ponto cantado, seu lugar e seu jeito:'], lista: ['Tranca-Rua: guarda os caminhos, abre e fecha', 'Tiriri: ligeiro, chega à meia-noite', 'Exu Veludo: da meia-noite e da encruzilhada', 'Maria Padilha: rainha da encruzilhada, senhora do amor e da palavra', 'Maria Mulambo: conhece a dor de perto e levanta quem caiu', 'Pombagira Cigana: da estrada, das cartas e da liberdade'] },
@@ -161,7 +161,7 @@ export const GUIAS: Guia[] = [
   {
     slug: 'baralho-moedas-e-dados', titulo: 'Baralho comum, moedas e dados: oráculos de boteco para uma resposta rápida',
     descricao: 'Como ler o baralho comum de 52 cartas, três moedas e três dados: o sentido dos naipes, das caras e coroas e das somas.',
-    h1: 'Baralho comum, moedas e dados', chamada: 'Oráculo de malandro: cabe no bolso e resolve no balcão.',
+    h1: 'Baralho comum, moedas e dados', chamada: 'Oráculos simples, de quem conhece a mesa de bar e a vida.',
     partes: [
       { t: 'O baralho de 52 cartas', p: ['É o mesmo do buraco e da sueca. Cada naipe cuida de um assunto:'], lista: ['Copas: coração, família, afeto', 'Ouros: dinheiro, trabalho, recurso', 'Espadas: dor, decisão, conflito', 'Paus: ação, luta, crescimento'] },
       { t: 'Três moedas', p: ['Três moedas para o alto e quatro combinações possíveis: três caras, duas caras, uma cara ou nenhuma. É o jogo para quando você precisa saber se avança, espera ou repensa.'] },

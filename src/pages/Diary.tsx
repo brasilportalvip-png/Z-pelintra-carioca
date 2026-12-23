@@ -71,7 +71,7 @@ export const Diary: React.FC = () => {
             Diário Espiritual Privado
           </h2>
           <p className="text-xs text-gray-400 mt-1">
-            Teu caderno particular: anota o sonho, o arrepio, o sinal que apareceu na rua. Só tu lê, fica tranquilo.
+            O seu caderno particular para sonhos, sinais e pensamentos. Nenhum outro usuário lê o que você escreve aqui.
           </p>
         </div>
 

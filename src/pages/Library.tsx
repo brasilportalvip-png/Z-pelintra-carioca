@@ -21,7 +21,7 @@ export const Library: React.FC = () => {
           Biblioteca Espiritual e Litúrgica
         </h2>
         <p className="text-xs md:text-sm text-gray-300 max-w-xl mx-auto mt-2">
-          Chega na estante do Zé: fundamento, erva, banho, vela e salmo, tudo explicadinho pra tu fazer direito.
+          A estante de Seu Zé: fundamentos, ervas, banhos, velas e salmos, explicados com clareza.
         </p>
       </div>
 

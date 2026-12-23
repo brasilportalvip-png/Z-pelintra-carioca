@@ -112,7 +112,7 @@ export const Chat: React.FC = () => {
       if (saved) await removeConversation(saved);
       else startNew('Pronto, conversa apagada. Quando quiser, comece outra.');
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Não deu pra apagar agora. Tenta de novo.');
+      setErrorMsg(err?.message || 'Não foi possível apagar agora. Tente de novo.');
     } finally {
       setAskDelete(false);
     }
@@ -149,7 +149,7 @@ export const Chat: React.FC = () => {
     if (isTyping) return;
 
     if (!user) {
-      setErrorMsg('Entra na tua conta primeiro, parceiro.');
+      setErrorMsg('Entre na sua conta para conversar.');
       return;
     }
 
@@ -202,7 +202,7 @@ export const Chat: React.FC = () => {
         if (data.code !== 'OPERATION_IN_PROGRESS') {
           currentChatIdempotencyKeyRef.current = generateClientUUID();
         }
-        throw new Error(data.error || 'A linha caiu aqui na mesa. Tenta de novo.');
+        throw new Error(data.error || 'A conexão caiu. Tente de novo.');
       }
 
       currentChatIdempotencyKeyRef.current = generateClientUUID();
@@ -285,7 +285,7 @@ export const Chat: React.FC = () => {
               Zé Pelintra Carioca
             </h1>
             <p className="mb-5 text-sm leading-relaxed text-gray-200">
-              Entra na tua conta, puxa a cadeira e abre o jogo com Seu Zé.
+              Entre na sua conta para conversar com Seu Zé.
             </p>
             <button
               type="button"
@@ -535,7 +535,7 @@ export const Chat: React.FC = () => {
             <p className="font-serif text-lg font-bold text-[#F5D67A]">Apagar esta conversa?</p>
             <p className="mt-2 text-sm text-gray-200">Ela some de vez, e os créditos usados não voltam.</p>
             <div className="mt-4 grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => setAskDelete(false)} className="min-h-[44px] rounded-xl border border-white/20 text-sm text-gray-200 cursor-pointer">Deixa quieto</button>
+              <button type="button" onClick={() => setAskDelete(false)} className="min-h-[44px] rounded-xl border border-white/20 text-sm text-gray-200 cursor-pointer">Cancelar</button>
               <button id="btn_confirm_delete_chat" type="button" onClick={deleteCurrent} className="min-h-[44px] rounded-xl bg-red-700 text-sm font-bold text-white cursor-pointer">Apagar</button>
             </div>
           </div>

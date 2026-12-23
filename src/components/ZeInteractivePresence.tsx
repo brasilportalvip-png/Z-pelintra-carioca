@@ -310,7 +310,7 @@ export const ZePresenceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
                     Zé Pelintra Carioca
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-gray-200">
-                    “Quem chega na moral acha a porta aberta, com agrado ou sem agrado. Mas se tu quiser fortalecer a casa, pô, o Zé fica todo bobo.”
+                    “Quem chega com respeito encontra a porta aberta, com agrado ou sem agrado. Mas confesso: gosto muito de ser lembrado.”
                   </p>
                 </div>
               </div>
@@ -322,7 +322,7 @@ export const ZePresenceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
                     Apoio voluntário e opcional · LivePix
                   </p>
                   <h2 className="mt-1 font-serif text-2xl font-bold text-white">
-                    Deixar um agrado pro Zé
+                    Deixar um agrado para Seu Zé
                   </h2>
                   <p className="mt-2 text-xs leading-relaxed text-gray-300">
                     {VOLUNTARY_AGRADO_NOTICE}
@@ -437,7 +437,7 @@ const PopupCard: React.FC<PopupCardProps> = ({ popup, fullName, still, onAction,
 
         {layout === 'faixa' ? (
           <>
-            {photo('-mx-3.5 -mt-3.5 mb-3 h-28 border-0')}
+            {photo('-mx-3.5 -mt-3.5 mb-3 h-44 border-0 [&>img]:object-[50%_14%]')}
             {words}
           </>
         ) : layout === 'bilhete' ? (

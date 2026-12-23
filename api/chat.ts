@@ -27,9 +27,9 @@ import {
   recordSpiritualEvent,
 } from '../serverlib/services/spiritualProfileService.js';
 import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPersona.js';
-import { deepQuery as queryRagBrain, loadCatalog as loadRagCatalog } from '../serverlib/services/ragService.js';
+import { deepQuery, loadCatalog as loadRagCatalog } from '../serverlib/services/ragService.js';
+import { cloudQuery, isCloudBrain } from '../serverlib/services/ragCloud.js';
 import { CRISIS_REPLY, isCrisisMessage, isSensitivePassage } from '../serverlib/services/careService.js';
-import { ragReady } from '../serverlib/services/ragStore.js';
 
 export type ChatMessageType = 'CONVERSATION' | 'SUPPORT' | 'ORACLE_QUESTION' | 'ORACLE_FOLLOWUP';
 
@@ -264,9 +264,8 @@ try {
   // Optional read-only RAG citation lookup (only when books exist in the knowledge brain)
   let ragContextBlock = '';
   try {
-    await ragReady();
-    if (loadRagCatalog().length > 0) {
-      const ragRes = await queryRagBrain({ query: message, limit: 15, useAiSynthesis: false });
+    if (isCloudBrain() || loadRagCatalog().length > 0) {
+      const ragRes = await (isCloudBrain() ? cloudQuery : deepQuery)({ query: message, limit: 15, useAiSynthesis: false });
       const hits = ragRes.hits.filter((h) => !isSensitivePassage(h)).slice(0, 5);
       if (hits.length > 0) {
         ragContextBlock = [
@@ -278,8 +277,9 @@ try {
         ].join('\n');
       }
     }
-  } catch {
-    // Non-fatal: chat proceeds normally if RAG index is unavailable
+  } catch (err) {
+    // O chat continua sem os livros, mas o motivo fica no registro.
+    logger.warn('RAG unavailable for chat', { error: String(err).slice(0, 300) }, correlationId);
   }
 
   const systemInstruction = `

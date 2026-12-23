@@ -17,7 +17,6 @@ import {
 import { getGeminiClient } from './geminiService.js';
 import { logger } from './logger.js';
 import {
-  registerTermizer,
   storeDeleteChunks,
   storeLoadAudit,
   storeLoadCatalog,
@@ -69,14 +68,14 @@ const KNOWN_PLACES = [
   'belém', 'belem', 'mecca', 'israel', 'arabia', 'brasil', 'haiti', 'cuba', 'calunga',
 ];
 
-function normalizeText(input: string): string {
+export function normalizeText(input: string): string {
   return String(input || '')
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
 }
 
-function tokenizeTerms(input: string): string[] {
+export function tokenizeTerms(input: string): string[] {
   const norm = normalizeText(input).replace(/[^a-z0-9\s]/g, ' ');
   return norm
     .split(/\s+/)
@@ -84,12 +83,10 @@ function tokenizeTerms(input: string): string[] {
 }
 
 /** Termos de busca de um fragmento: o título da seção também conta (ex.: "O baralho Kipper"). */
-function chunkTerms(section: string, text: string): string[] {
+export function chunkTerms(section: string, text: string): string[] {
   const sec = section && section !== 'Seção geral' ? `${section} ` : '';
   return tokenizeTerms(`${sec}${text}`).slice(0, 220);
 }
-
-registerTermizer((c) => chunkTerms(c.section, c.text));
 
 function computeShingleFingerprint(text: string): string[] {
   const words = tokenizeTerms(text).slice(0, 600);
@@ -217,7 +214,7 @@ function detectPagesAndChapters(text: string): {
   }
 
   const chapterSet = new Set<string>();
-  const chapterRegex = /^(?:#{1,3}\s+|(?:cap[íi]tulo|capitulo|se[çc][aã]o|parte|livro)\s+[ivxlcdm0-9]+[^\n]{0,90})/gim;
+  const chapterRegex = /^(?:#{1,3}\s+[^\n]{3,120}|(?:cap[íi]tulo|capitulo|se[çc][aã]o|parte|livro)\s+[ivxlcdm0-9]+[^\n]{0,90})/gim;
   let cm: RegExpExecArray | null;
   while ((cm = chapterRegex.exec(text)) !== null) {
     const line = cm[0].replace(/^#{1,3}\s+/, '').trim().slice(0, 120);
@@ -456,11 +453,11 @@ function splitIntoSemanticChunks(params: {
 
 const EMBEDDING_DIM = 768;
 
-function embeddingModel(): string {
+export function embeddingModel(): string {
   return process.env.GEMINI_EMBEDDING_MODEL?.trim() || 'gemini-embedding-001';
 }
 
-async function embedTexts(texts: string[], taskType: 'RETRIEVAL_DOCUMENT' | 'RETRIEVAL_QUERY'): Promise<Array<number[] | null>> {
+export async function embedTexts(texts: string[], taskType: 'RETRIEVAL_DOCUMENT' | 'RETRIEVAL_QUERY'): Promise<Array<number[] | null>> {
   const ai = getGeminiClient();
   if (!ai || texts.length === 0) return texts.map(() => null);
   const res: any = await (ai.models as any).embedContent({
@@ -485,76 +482,6 @@ async function computeGeminiEmbedding(text: string, taskType: 'RETRIEVAL_DOCUMEN
   }
 }
 
-/**
- * Gera embeddings para os fragmentos que ainda não têm, em lotes,
- * respeitando o tempo de uma chamada na Vercel. Pode ser chamada várias
- * vezes: continua de onde parou e nunca refaz o que já está pronto.
- */
-export async function embedPendingChunks(maxChunks = 200): Promise<{
-  processed: number;
-  remaining: number;
-  totalChunks: number;
-  embeddedChunks: number;
-  model: string;
-  error?: string;
-}> {
-  const catalog = loadCatalog();
-  const pending: Array<{ bookId: string; idx: number; text: string }> = [];
-  let totalChunks = 0;
-  let embeddedChunks = 0;
-  const chunksByBook = new Map<string, RagChunk[]>();
-  for (const book of catalog) {
-    const chunks = loadBookChunks(book.bookId);
-    chunksByBook.set(book.bookId, chunks);
-    chunks.forEach((c, idx) => {
-      totalChunks++;
-      if (Array.isArray(c.embedding) && c.embedding.length > 0) embeddedChunks++;
-      else if (pending.length < maxChunks) pending.push({ bookId: book.bookId, idx, text: c.text });
-    });
-  }
-
-  let processed = 0;
-  let error: string | undefined;
-  const touched = new Set<string>();
-  const started = Date.now();
-  for (let i = 0; i < pending.length; i += 100) {
-    if (Date.now() - started > 40_000) break; // deixa folga para gravar antes dos 60 s
-    const slice = pending.slice(i, i + 100);
-    try {
-      const vectors = await embedTexts(slice.map((p) => p.text), 'RETRIEVAL_DOCUMENT');
-      slice.forEach((p, k) => {
-        const v = vectors[k];
-        if (v) {
-          chunksByBook.get(p.bookId)![p.idx].embedding = v;
-          touched.add(p.bookId);
-          processed++;
-        }
-      });
-      if (vectors.every((v) => !v)) {
-        error = 'A IA não devolveu embeddings (confira GEMINI_API_KEY).';
-        break;
-      }
-    } catch (err: any) {
-      error = String(err?.message || err).replace(/AIza[0-9A-Za-z_\-]{10,}/g, '[chave]').slice(0, 200);
-      break;
-    }
-  }
-
-  if (touched.size > 0) {
-    for (const bookId of touched) saveBookChunks(bookId, chunksByBook.get(bookId)!);
-    const updated = catalog.map((b) => {
-      if (!touched.has(b.bookId)) return b;
-      const list = chunksByBook.get(b.bookId) || [];
-      const done = list.filter((c) => Array.isArray(c.embedding) && c.embedding.length > 0).length;
-      return { ...b, hasEmbeddings: done > 0, embeddedChunks: done, updatedAt: new Date().toISOString() };
-    });
-    saveCatalog(updated);
-  }
-
-  embeddedChunks += processed;
-  return { processed, remaining: totalChunks - embeddedChunks, totalChunks, embeddedChunks, model: embeddingModel(), ...(error ? { error } : {}) };
-}
-
 function cosineSimilarity(a: number[], b: number[]): number {
   if (a.length !== b.length || a.length === 0) return 0;
   let dot = 0;
@@ -569,32 +496,49 @@ function cosineSimilarity(a: number[], b: number[]): number {
   return denom === 0 ? 0 : dot / denom;
 }
 
+/** Contagem de conceitos, símbolos e lugares de uma obra. */
+export interface BookFacets {
+  concepts: Record<string, number>;
+  symbols: Record<string, number>;
+  places: Record<string, number>;
+}
+
+export function computeFacets(chunks: RagChunk[]): BookFacets {
+  const facets: BookFacets = { concepts: {}, symbols: {}, places: {} };
+  for (const chunk of chunks) {
+    for (const key of ['concepts', 'symbols', 'places'] as const) {
+      for (const label of chunk[key]) facets[key][label] = (facets[key][label] || 0) + 1;
+    }
+  }
+  return facets;
+}
+
 export function rebuildConceptGraph(catalog?: RagBookRecord[]): RagConceptGraph {
   const books = catalog || loadCatalog();
+  const graph = buildConceptGraph(books, (book) => computeFacets(loadBookChunks(book.bookId)));
+  storeSaveGraph(graph);
+  return graph;
+}
+
+export function buildConceptGraph(books: RagBookRecord[], facetsOf: (book: RagBookRecord) => BookFacets): RagConceptGraph {
   const concepts: RagConceptGraph['concepts'] = {};
   const symbols: RagConceptGraph['symbols'] = {};
   const places: RagConceptGraph['places'] = {};
 
   for (const book of books) {
-    const chunks = loadBookChunks(book.bookId);
-    for (const chunk of chunks) {
-      for (const c of chunk.concepts) {
-        if (!concepts[c]) concepts[c] = { label: c, bookIds: [], traditions: [], count: 0 };
-        concepts[c].count++;
-        if (!concepts[c].bookIds.includes(book.bookId)) concepts[c].bookIds.push(book.bookId);
-        if (!concepts[c].traditions.includes(book.tradition)) concepts[c].traditions.push(book.tradition);
+    const facets = facetsOf(book);
+    for (const [target, counts] of [[concepts, facets.concepts], [symbols, facets.symbols]] as const) {
+      for (const [label, count] of Object.entries(counts)) {
+        const entry = (target[label] ||= { label, bookIds: [], traditions: [], count: 0 });
+        entry.count += count;
+        entry.bookIds.push(book.bookId);
+        if (!entry.traditions.includes(book.tradition)) entry.traditions.push(book.tradition);
       }
-      for (const s of chunk.symbols) {
-        if (!symbols[s]) symbols[s] = { label: s, bookIds: [], traditions: [], count: 0 };
-        symbols[s].count++;
-        if (!symbols[s].bookIds.includes(book.bookId)) symbols[s].bookIds.push(book.bookId);
-        if (!symbols[s].traditions.includes(book.tradition)) symbols[s].traditions.push(book.tradition);
-      }
-      for (const p of chunk.places) {
-        if (!places[p]) places[p] = { label: p, bookIds: [], count: 0 };
-        places[p].count++;
-        if (!places[p].bookIds.includes(book.bookId)) places[p].bookIds.push(book.bookId);
-      }
+    }
+    for (const [label, count] of Object.entries(facets.places)) {
+      const entry = (places[label] ||= { label, bookIds: [], count: 0 });
+      entry.count += count;
+      entry.bookIds.push(book.bookId);
     }
   }
 
@@ -647,15 +591,7 @@ export function rebuildConceptGraph(catalog?: RagBookRecord[]): RagConceptGraph 
     }
   }
 
-  const graph: RagConceptGraph = {
-    updatedAt: new Date().toISOString(),
-    concepts,
-    symbols,
-    places,
-    crossReferences,
-  };
-  storeSaveGraph(graph);
-  return graph;
+  return { updatedAt: new Date().toISOString(), concepts, symbols, places, crossReferences };
 }
 
 export interface IngestBookInput {
@@ -673,19 +609,19 @@ export interface IngestBookInput {
   generateEmbeddings?: boolean;
 }
 
-export async function ingestBook(input: IngestBookInput): Promise<{ book: RagBookRecord; isDuplicate: boolean }> {
+/** Monta a ficha e os fragmentos de uma obra, sem gravar nada. */
+export function prepareBook(input: IngestBookInput, catalog: RagBookRecord[]): { book: RagBookRecord; chunks: RagChunk[]; isDuplicate: boolean } {
   const content = String(input.content || '').trim();
   if (content.length < 40) {
     throw new Error('O conteúdo do livro/trecho é muito curto (mínimo 40 caracteres).');
   }
 
-  const catalog = loadCatalog();
   const sha256 = crypto.createHash('sha256').update(content).digest('hex');
   const existingExact = catalog.find((b) => b.sha256 === sha256);
 
   const bookId = makeBookId(input.title, sha256);
   if (existingExact && existingExact.bookId === bookId) {
-    return { book: existingExact, isDuplicate: true };
+    return { book: existingExact, chunks: [], isDuplicate: true };
   }
 
   const batchId = input.batchId || `lote_${new Date().toISOString().slice(0, 10)}`;
@@ -719,20 +655,6 @@ export async function ingestBook(input: IngestBookInput): Promise<{ book: RagBoo
     sourceKind,
     sourceType: epistemicDefault,
   });
-
-  // Compute optional real Gemini embeddings only when explicitly requested and key exists (bounded batch cap)
-  let hasEmbeddings = false;
-  if (input.generateEmbeddings && getGeminiClient() && chunks.length <= 40) {
-    let embeddedCount = 0;
-    for (const chunk of chunks) {
-      const emb = await computeGeminiEmbedding(chunk.text, 'RETRIEVAL_DOCUMENT');
-      if (emb) {
-        chunk.embedding = emb;
-        embeddedCount++;
-      }
-    }
-    hasEmbeddings = embeddedCount > 0;
-  }
 
   const conceptFreq = new Map<string, number>();
   const symbolFreq = new Map<string, number>();
@@ -795,18 +717,35 @@ export async function ingestBook(input: IngestBookInput): Promise<{ book: RagBoo
     nearDuplicateOf,
     ocrWarnings,
     uninterpretableNotes,
-    hasEmbeddings,
+    hasEmbeddings: false,
     notes: input.notes?.trim(),
     createdAt: now,
     updatedAt: now,
   };
 
-  saveBookChunks(bookId, chunks);
-  catalog.push(bookRecord);
+  return { book: bookRecord, chunks, isDuplicate: Boolean(existingExact) };
+}
+
+export async function ingestBook(input: IngestBookInput): Promise<{ book: RagBookRecord; isDuplicate: boolean }> {
+  const catalog = loadCatalog();
+  const { book, chunks, isDuplicate } = prepareBook(input, catalog);
+  if (chunks.length === 0) return { book, isDuplicate };
+
+  if (input.generateEmbeddings && getGeminiClient() && chunks.length <= 40) {
+    for (const chunk of chunks) {
+      const emb = await computeGeminiEmbedding(chunk.text, 'RETRIEVAL_DOCUMENT');
+      if (emb) {
+        chunk.embedding = emb;
+        book.hasEmbeddings = true;
+      }
+    }
+  }
+
+  saveBookChunks(book.bookId, chunks);
+  catalog.push(book);
   saveCatalog(catalog);
   rebuildConceptGraph(catalog);
-
-  return { book: bookRecord, isDuplicate: Boolean(existingExact) };
+  return { book, isDuplicate };
 }
 
 export async function ingestBatch(items: IngestBookInput[], batchId?: string): Promise<{
@@ -852,12 +791,60 @@ export function deleteBook(bookId: string): boolean {
   return true;
 }
 
-export async function deepQuery(params: {
+export interface DeepQueryParams {
   query: string;
   traditions?: ReligiousArea[];
   limit?: number;
   useAiSynthesis?: boolean;
-}): Promise<RagDeepQueryResponse> {
+}
+
+/** Peso de um termo num fragmento (BM25). */
+export function bm25Term(tf: number, docLen: number, docCount: number, totalDocs: number): number {
+  const k1 = 1.5;
+  const b = 0.75;
+  const avgLen = 110;
+  const idf = Math.log(1 + (totalDocs - docCount + 0.5) / (docCount + 0.5));
+  return idf * ((tf * (k1 + 1)) / (tf + k1 * (1 - b + b * (Math.max(1, docLen) / avgLen))));
+}
+
+/** Junta a nota por palavras com a nota por significado. */
+export function combineScores(bm25: number, vectorScore: number | null): number {
+  return Number((vectorScore !== null ? bm25 * 0.55 + vectorScore * 10 * 0.45 : bm25).toFixed(4));
+}
+
+export function toSearchHit(chunk: RagChunk, bm25: number, vectorScore: number | null, matchedTerms: string[]): RagSearchHit {
+  const pageLabel = chunk.pageStart !== null
+    ? (chunk.pageEnd && chunk.pageEnd !== chunk.pageStart ? `p. ${chunk.pageStart}-${chunk.pageEnd}` : `p. ${chunk.pageStart}`)
+    : 'p. não informada';
+  return {
+    chunkId: chunk.chunkId,
+    bookId: chunk.bookId,
+    bookTitle: chunk.bookTitle,
+    author: chunk.author,
+    edition: chunk.edition,
+    tradition: chunk.tradition,
+    sourceKind: chunk.sourceKind,
+    epistemicType: chunk.sourceType,
+    chapter: chunk.chapter,
+    section: chunk.section,
+    pageStart: chunk.pageStart,
+    pageEnd: chunk.pageEnd,
+    charStart: chunk.charStart,
+    charEnd: chunk.charEnd,
+    score: combineScores(bm25, vectorScore),
+    lexicalScore: Number(bm25.toFixed(4)),
+    vectorScore: vectorScore !== null ? Number(vectorScore.toFixed(4)) : null,
+    excerpt: chunk.text.slice(0, 750),
+    citationLabel: `[${chunk.bookTitle} | ${chunk.author} | ${chunk.tradition} | ${chunk.chapter}${chunk.section && chunk.section !== chunk.chapter ? ` › ${chunk.section}` : ''} | ${pageLabel}]`,
+    matchedTerms: Array.from(new Set(matchedTerms)),
+    concepts: chunk.concepts,
+    symbols: chunk.symbols,
+    places: chunk.places,
+    references: chunk.references,
+  };
+}
+
+export async function deepQuery(params: DeepQueryParams): Promise<RagDeepQueryResponse> {
   const query = String(params.query || '').trim();
   const traditionsFilter = params.traditions || [];
   const limit = Math.max(1, Math.min(20, params.limit || 8));
@@ -901,20 +888,11 @@ export async function deepQuery(params: {
 
     let bm25 = 0;
     const matchedTerms: string[] = [];
-    const k1 = 1.5;
-    const bParam = 0.75;
-    const avgLen = 110;
-    const docLen = Math.max(1, chunk.normalizedTerms.length);
-
     for (const qt of queryTerms) {
       const tf = termFreq.get(qt) || 0;
       if (tf > 0) {
         matchedTerms.push(qt);
-        const docCount = df.get(qt) || 0;
-        const idf = Math.log(1 + (totalDocs - docCount + 0.5) / (docCount + 0.5));
-        const num = tf * (k1 + 1);
-        const den = tf + k1 * (1 - bParam + bParam * (docLen / avgLen));
-        bm25 += idf * (num / den);
+        bm25 += bm25Term(tf, chunk.normalizedTerms.length, df.get(qt) || 0, totalDocs);
       }
     }
 
@@ -927,46 +905,27 @@ export async function deepQuery(params: {
       ? cosineSimilarity(queryEmbedding, chunk.embedding)
       : null;
 
-    const combined = vectorScore !== null
-      ? Number((bm25 * 0.55 + vectorScore * 10 * 0.45).toFixed(4))
-      : Number(bm25.toFixed(4));
-
-    if (combined <= 0.01) continue;
-
-    const pageLabel = chunk.pageStart !== null
-      ? (chunk.pageEnd && chunk.pageEnd !== chunk.pageStart ? `p. ${chunk.pageStart}-${chunk.pageEnd}` : `p. ${chunk.pageStart}`)
-      : 'p. não informada';
-
-    scored.push({
-      chunkId: chunk.chunkId,
-      bookId: chunk.bookId,
-      bookTitle: chunk.bookTitle,
-      author: chunk.author,
-      edition: chunk.edition,
-      tradition: chunk.tradition,
-      sourceKind: chunk.sourceKind,
-      epistemicType: chunk.sourceType,
-      chapter: chunk.chapter,
-      section: chunk.section,
-      pageStart: chunk.pageStart,
-      pageEnd: chunk.pageEnd,
-      charStart: chunk.charStart,
-      charEnd: chunk.charEnd,
-      score: combined,
-      lexicalScore: Number(bm25.toFixed(4)),
-      vectorScore: vectorScore !== null ? Number(vectorScore.toFixed(4)) : null,
-      excerpt: chunk.text.slice(0, 750),
-      citationLabel: `[${chunk.bookTitle} | ${chunk.author} | ${chunk.tradition} | ${chunk.chapter}${chunk.section && chunk.section !== chunk.chapter ? ` › ${chunk.section}` : ''} | ${pageLabel}]`,
-      matchedTerms: Array.from(new Set(matchedTerms)),
-      concepts: chunk.concepts,
-      symbols: chunk.symbols,
-      places: chunk.places,
-      references: chunk.references,
-    });
+    if (combineScores(bm25, vectorScore) <= 0.01) continue;
+    scored.push(toSearchHit(chunk, bm25, vectorScore, matchedTerms));
   }
 
   scored.sort((a, b) => b.score - a.score);
-  const hits = scored.slice(0, limit);
+  return buildQueryResponse(params, scored.slice(0, limit), {
+    catalogSize: catalog.length,
+    totalChunksSearched: allChunks.length,
+    usedVectors: Boolean(queryEmbedding),
+  });
+}
+
+/** Organiza os trechos encontrados por tradição e, se pedido, faz a síntese com IA. */
+export async function buildQueryResponse(
+  params: DeepQueryParams,
+  hits: RagSearchHit[],
+  info: { catalogSize: number; totalChunksSearched: number; usedVectors: boolean }
+): Promise<RagDeepQueryResponse> {
+  const query = String(params.query || '').trim();
+  const traditionsFilter = params.traditions || [];
+  const queryTerms = tokenizeTerms(query);
 
   // Group strictly by tradition so doctrines are NEVER blended
   const tradMap = new Map<ReligiousArea, { count: number; books: Set<string>; highlights: string[] }>();
@@ -1005,7 +964,7 @@ export async function deepQuery(params: {
   }
 
   const knowledgeGaps: string[] = [];
-  if (catalog.length === 0) {
+  if (info.catalogSize === 0) {
     knowledgeGaps.push('O cérebro ainda não possui livros ingeridos. Envie seu primeiro lote para iniciar a indexação.');
   } else if (hits.length === 0) {
     knowledgeGaps.push(`Nenhum fragmento relevante encontrado para "${query}" nas fontes atualmente indexadas.`);
@@ -1054,8 +1013,8 @@ export async function deepQuery(params: {
     query,
     traditionsFilter,
     executedAt: new Date().toISOString(),
-    retrievalMode: queryEmbedding ? 'hybrid_bm25_vector' : 'bm25_tfidf',
-    totalChunksSearched: allChunks.length,
+    retrievalMode: info.usedVectors ? 'hybrid_bm25_vector' : 'bm25_tfidf',
+    totalChunksSearched: info.totalChunksSearched,
     hits,
     byTradition,
     crossComparisons,
@@ -1073,7 +1032,23 @@ export async function deepQuery(params: {
 
 export function auditBrain(): RagAuditReport {
   const catalog = loadCatalog();
-  const graph = rebuildConceptGraph(catalog);
+  const report = buildAuditReport(catalog, rebuildConceptGraph(catalog), (book) => loadBookChunks(book.bookId).length);
+  try {
+    const history = storeLoadAudit();
+    history.unshift({
+      generatedAt: report.generatedAt,
+      totalBooks: report.totalBooks,
+      totalChunks: report.totalChunks,
+      errors: report.errors.length,
+    });
+    storeSaveAudit(history.slice(0, 50));
+  } catch {
+    // non-fatal
+  }
+  return report;
+}
+
+export function buildAuditReport(catalog: RagBookRecord[], graph: RagConceptGraph, storedChunks: (book: RagBookRecord) => number): RagAuditReport {
 
   const statusBreakdown: Record<RagBookStatus, number> = {
     ingested: 0,
@@ -1140,9 +1115,9 @@ export function auditBrain(): RagAuditReport {
     }
 
     try {
-      const chunks = loadBookChunks(book.bookId);
-      if (chunks.length !== book.chunkCount) {
-        errors.push(`Divergência em ${book.title}: catálogo informa ${book.chunkCount} fragmentos, arquivo contém ${chunks.length}.`);
+      const stored = storedChunks(book);
+      if (stored !== book.chunkCount) {
+        errors.push(`Divergência em ${book.title}: catálogo informa ${book.chunkCount} fragmentos, arquivo contém ${stored}.`);
       }
     } catch (err: any) {
       errors.push(`Falha ao ler fragmentos de ${book.title}: ${err?.message}`);
@@ -1183,19 +1158,6 @@ export function auditBrain(): RagAuditReport {
     gaps,
     errors,
   };
-
-  try {
-    const history = storeLoadAudit();
-    history.unshift({
-      generatedAt: report.generatedAt,
-      totalBooks: report.totalBooks,
-      totalChunks: report.totalChunks,
-      errors: report.errors.length,
-    });
-    storeSaveAudit(history.slice(0, 50));
-  } catch {
-    // non-fatal
-  }
 
   return report;
 }

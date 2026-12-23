@@ -45,7 +45,6 @@ interface QueuedBookItem {
   epistemicDefault: EpistemicDefault;
   content: string;
   notes: string;
-  generateEmbeddings: boolean;
 }
 
 interface IngestResultSummary {
@@ -167,10 +166,11 @@ export const KnowledgeBrain: React.FC = () => {
   const [epistemicDefault, setEpistemicDefault] = useState<EpistemicDefault>('expressao_autor');
   const [content, setContent] = useState('');
   const [notes, setNotes] = useState('');
-  const [generateEmbeddings, setGenerateEmbeddings] = useState(false);
   const [queue, setQueue] = useState<QueuedBookItem[]>([]);
   const [ingesting, setIngesting] = useState(false);
   const [embedding, setEmbedding] = useState(false);
+  const [searchPending, setSearchPending] = useState(false);
+  const [storage, setStorage] = useState('');
   const [embedProgress, setEmbedProgress] = useState<string | null>(null);
   const [lastIngestResult, setLastIngestResult] = useState<IngestResultSummary | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -215,6 +215,8 @@ export const KnowledgeBrain: React.FC = () => {
         throw new Error(data?.error || 'Falha ao carregar o catálogo do Cérebro RAG.');
       }
       setLocalPreviewMode(Boolean(data.localPreviewMode));
+      setSearchPending(Boolean(data.searchPending));
+      setStorage(String(data.storage || ''));
       setCatalog(Array.isArray(data.catalog) ? data.catalog : []);
       setCrossRefsCount(Number(data.crossReferencesCount || 0));
     } catch (err: any) {
@@ -296,7 +298,6 @@ export const KnowledgeBrain: React.FC = () => {
       epistemicDefault,
       content: content.trim(),
       notes: notes.trim(),
-      generateEmbeddings,
     };
     setQueue((prev) => [...prev, item]);
     setTitle('');
@@ -349,7 +350,6 @@ export const KnowledgeBrain: React.FC = () => {
       epistemicDefault: 'expressao_autor' as const,
       content: p.content,
       notes: `Lido do PDF ${file.name}.${ai ? ' Ficha preenchida pela IA.' : ' Ficha sem IA: confira.'}${missing}`.slice(0, 1000),
-      generateEmbeddings: false,
     }));
   };
 
@@ -445,8 +445,7 @@ export const KnowledgeBrain: React.FC = () => {
           epistemicDefault,
           content: itemText.trim(),
           notes: itemNotes,
-          generateEmbeddings,
-        });
+            });
       } catch {
         setBannerError(`Não foi possível ler o arquivo "${file.name}".`);
       }
@@ -480,8 +479,7 @@ export const KnowledgeBrain: React.FC = () => {
               epistemicDefault,
               content: content.trim(),
               notes: notes.trim(),
-              generateEmbeddings,
-            },
+                    },
           ]
         : [];
 
@@ -490,6 +488,7 @@ export const KnowledgeBrain: React.FC = () => {
       return;
     }
 
+    let stored = false;
     setIngesting(true);
     try {
       // Cada obra vai num envio separado; obras grandes são divididas em partes.
@@ -521,7 +520,6 @@ export const KnowledgeBrain: React.FC = () => {
                 epistemicDefault: it.epistemicDefault,
                 content: it.content,
                 notes: it.notes || undefined,
-                generateEmbeddings: it.generateEmbeddings,
               },
             ],
         });
@@ -549,29 +547,37 @@ export const KnowledgeBrain: React.FC = () => {
           (total.errors.length ? `, ${total.errors.length} com erro.` : '.')
       );
       await loadCatalogData();
+      stored = total.processed.length > 0;
     } catch (err: any) {
       setBannerError(err?.message || 'Falha ao enviar lote para o Cérebro RAG.');
     } finally {
       setIngesting(false);
     }
+    if (stored) await handlePrepareSearch();
   };
 
-  /** Gera os embeddings (busca por significado) em rodadas, até terminar. */
-  const handleEmbedAll = async () => {
+  /** Prepara a busca (palavras e significado) passo a passo, até terminar. Continua de onde parou. */
+  const handlePrepareSearch = async () => {
     setBannerError(null);
     setEmbedding(true);
     try {
-      for (let round = 0; round < 500; round++) {
-        const res = await ragFetch('/api/rag?action=embed', { method: 'POST', body: JSON.stringify({ maxChunks: 200 }) });
+      for (let pauses = 0; ; ) {
+        const res = await ragFetch('/api/rag?action=prepare', { method: 'POST', body: '{}' });
         const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data?.error || `Erro ${res.status} ao gerar embeddings.`);
-        setEmbedProgress(`${data.embeddedChunks} de ${data.totalChunks} fragmentos prontos (modelo ${data.model}).`);
-        if (data.error) throw new Error(data.error);
-        if (!data.remaining || !data.processed) break;
+        if (!res.ok) throw new Error(data?.error || `Erro ${res.status} ao preparar a busca. Clique de novo para continuar.`);
+        setEmbedProgress(data.message);
+        if (data.done) break;
+        if (data.wait) {
+          if (++pauses > 10) throw new Error('O Gemini atingiu o limite de uso. Tente de novo mais tarde: continua de onde parou.');
+          setEmbedProgress(`${data.message} Continuo sozinho em 1 minuto. Deixe a página aberta.`);
+          await new Promise((r) => setTimeout(r, 65_000));
+        } else {
+          pauses = 0;
+        }
       }
       await loadCatalogData();
     } catch (err: any) {
-      setBannerError(err?.message || 'Falha ao gerar embeddings.');
+      setBannerError(err?.message || 'Falha ao preparar a busca.');
     } finally {
       setEmbedding(false);
     }
@@ -666,13 +672,26 @@ export const KnowledgeBrain: React.FC = () => {
     setExporting(true);
     setBannerError(null);
     try {
-      const res = await ragFetch('/api/rag?action=export');
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData?.error || 'Falha ao exportar memória.');
+      const get = async (url: string) => {
+        const res = await ragFetch(url);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data?.error || 'Falha ao exportar memória.');
+        return data;
+      };
+      let bundle: any;
+      if (storage === 'firestore') {
+        // Uma obra por vez: o acervo inteiro não cabe numa resposta.
+        bundle = { schemaVersion: '1.0', exportedAt: new Date().toISOString(), catalog: [], chunks: {} };
+        for (const [i, book] of catalog.entries()) {
+          setBannerInfo(`Baixando ${i + 1} de ${catalog.length}: ${book.title}...`);
+          const one = await get(`/api/rag?action=export&bookId=${encodeURIComponent(book.bookId)}`);
+          bundle.catalog.push(...one.catalog);
+          Object.assign(bundle.chunks, one.chunks);
+        }
+      } else {
+        bundle = await get('/api/rag?action=export');
       }
-      const bundle = await res.json();
-      const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify(bundle)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -698,18 +717,20 @@ export const KnowledgeBrain: React.FC = () => {
     try {
       const raw = await file.text();
       const bundle = JSON.parse(raw);
-      const res = await ragFetch('/api/rag?action=import', {
-        method: 'POST',
-        body: JSON.stringify({ bundle }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || 'Falha ao importar memória.');
-      setImportSummary({
-        importedBooks: data.importedBooks || 0,
-        skippedDuplicates: data.skippedDuplicates || 0,
-        totalCatalogBooks: data.totalCatalogBooks || 0,
-      });
-      setBannerInfo('Snapshot mesclado sem apagar obras já existentes.');
+      if (!Array.isArray(bundle?.catalog)) throw new Error('Arquivo de memória inválido.');
+      const summary = { importedBooks: 0, skippedDuplicates: 0, totalCatalogBooks: 0 };
+      for (const [i, book] of bundle.catalog.entries()) {
+        setBannerInfo(`Restaurando ${i + 1} de ${bundle.catalog.length}: ${book?.title || ''}...`);
+        const one = { schemaVersion: bundle.schemaVersion, catalog: [book], chunks: { [book?.bookId]: bundle.chunks?.[book?.bookId] || [] } };
+        const res = await ragFetch('/api/rag?action=import', { method: 'POST', body: JSON.stringify({ bundle: one }) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data?.error || 'Falha ao importar memória.');
+        summary.importedBooks += data.importedBooks || 0;
+        summary.skippedDuplicates += data.skippedDuplicates || 0;
+        summary.totalCatalogBooks = data.totalCatalogBooks || 0;
+      }
+      setImportSummary(summary);
+      setBannerInfo('Memória restaurada sem apagar obras já existentes. Clique em "Preparar busca" na aba Ingerir Lote.');
       await loadCatalogData();
     } catch (err: any) {
       setBannerError(err?.message || 'Arquivo JSON inválido ou incompatível.');
@@ -998,15 +1019,6 @@ export const KnowledgeBrain: React.FC = () => {
               />
             </div>
 
-            <label className="mt-4 flex cursor-pointer items-center gap-2 text-xs text-gray-300">
-              <input
-                type="checkbox"
-                checked={generateEmbeddings}
-                onChange={(e) => setGenerateEmbeddings(e.target.checked)}
-                className="h-4 w-4 accent-[#D4AF37]"
-              />
-              <span>Gerar embeddings já no envio (só para obras pequenas, até 40 fragmentos; para as grandes use o botão “Gerar busca por significado”)</span>
-            </label>
 
             </details>
 
@@ -1031,11 +1043,11 @@ export const KnowledgeBrain: React.FC = () => {
               <button
                 type="button"
                 disabled={embedding || ingesting}
-                onClick={() => void handleEmbedAll()}
+                onClick={() => void handlePrepareSearch()}
                 className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#D4AF37]/50 bg-black/70 px-4 py-2 text-xs font-bold text-[#F5D67A] hover:bg-red-950/60 disabled:opacity-60 cursor-pointer"
               >
                 {embedding ? <Loader2 className="h-4 w-4 animate-spin" /> : <Layers className="h-4 w-4" />}
-                <span>{embedding ? 'Gerando busca por significado...' : 'Gerar busca por significado (embeddings)'}</span>
+                <span>{embedding ? 'Preparando a busca...' : searchPending ? 'Preparar busca (falta terminar)' : 'Preparar busca'}</span>
               </button>
             </div>
             {embedProgress && <p className="mt-3 text-xs text-[#F5D67A]">{embedProgress}</p>}
@@ -1280,7 +1292,7 @@ export const KnowledgeBrain: React.FC = () => {
 
                     <div className="mt-4">
                       <h4 className="text-xs font-bold text-gray-300">
-                        Fragmentos extraídos ({selectedChunks.length})
+                        Fragmentos extraídos (mostrando {selectedChunks.length} de {selectedBook.chunkCount})
                       </h4>
                       {loadingBook ? (
                         <div className="flex items-center gap-2 py-6 text-xs text-gray-400">

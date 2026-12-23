@@ -224,6 +224,18 @@ service cloud.firestore {
     match /rag_chunks/{chunkId} {
       allow read, write: if false;
     }
+    match /rag_packs/{docId} {
+      allow read, write: if false;
+    }
+    match /rag_vecs/{docId} {
+      allow read, write: if false;
+    }
+    match /rag_full/{docId} {
+      allow read, write: if false;
+    }
+    match /rag_terms/{docId} {
+      allow read, write: if false;
+    }
     match /rag_meta/{docId} {
       allow read, write: if false;
     }

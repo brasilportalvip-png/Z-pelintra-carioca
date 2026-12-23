@@ -194,7 +194,7 @@ export const Entrance: React.FC = () => {
             <Compass className="mb-3 h-5 w-5 text-[#F5D67A]" />
             <h3 className="font-serif text-base font-bold text-white">Baralho, Tarot e Búzios</h3>
             <p className="mt-1.5 text-xs leading-relaxed text-gray-300">
-              Tiragens reais de Tarot, Jogo de Búzios, Odù Ifá, Numerologia, Cabala e Astrologia.
+              Tiragens reais de Tarot, Jogo de Búzios, Odù Ifá, Numerologia, Cabala e Astrologia. E também: Ifá dos 256 Odùs, Búzios Completo, 22 Letras da Cabala, 72 Anjos, 72 Daimons e Lua e Céu de Agora.
             </p>
           </div>
 

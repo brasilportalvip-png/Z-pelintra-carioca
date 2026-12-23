@@ -39,7 +39,8 @@ export function generateNatalSignature(natal: {
     // fallback if unparseable
   }
 
-  const norm = `${(natal.fullName || '').trim().toLowerCase()}|${iso}|${(natal.birthTime || '').trim()}`;
+  // "v2": perfis antigos são recalculados, porque o anjo da guarda saía errado.
+  const norm = `v2|${(natal.fullName || '').trim().toLowerCase()}|${iso}|${(natal.birthTime || '').trim()}`;
   return crypto.createHash('sha256').update(norm).digest('hex');
 }
 
@@ -180,7 +181,7 @@ export async function getOrCreateSpiritualProfile(user: UserProfile): Promise<Pe
 
   // Natal data has changed or first calculation: Deterministic recalculation
   const numerology = calculateNumerology(user.fullName, user.birthDate);
-  const cabala = calculateCabala(user.birthDate);
+  const cabala = calculateCabala(user.birthDate, user.birthTime);
   // CRITICAL FIX: calculateAstrology receives birthDate, and birthTime ONLY if provided (NEVER city!)
   const astrology = calculateAstrology(user.birthDate, user.birthTime || undefined);
   const derived = deriveArchetypesAndKarmicPatterns(numerology, cabala, astrology);

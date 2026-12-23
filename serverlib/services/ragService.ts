@@ -849,7 +849,7 @@ export function toSearchHit(chunk: RagChunk, bm25: number, vectorScore: number |
 export async function deepQuery(params: DeepQueryParams): Promise<RagDeepQueryResponse> {
   const query = String(params.query || '').trim();
   const traditionsFilter = params.traditions || [];
-  const limit = Math.max(1, Math.min(20, params.limit || 8));
+  const limit = Math.max(1, Math.min(params.fullText ? 60 : 20, params.limit || 8));
 
   const catalog = loadCatalog();
   const eligibleBooks = traditionsFilter.length > 0

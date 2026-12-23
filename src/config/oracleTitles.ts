@@ -1,0 +1,20 @@
+/** Nome de cada oráculo na tela e no histórico. */
+export const ORACLE_TITLES: Record<string, string> = {
+  odu: 'Odù Ifá Regente',
+  ifa_256: 'Ifá: os 256 Odùs',
+  buzios: 'Jogo de Búzios',
+  buzios_completo: 'Búzios Completo (2 caídas)',
+  tarot: 'Tarot das Três Cartas',
+  baralho_cigano: 'Baralho Cigano (36 Cartas)',
+  baralho_tradicional: 'Baralho Tradicional (52 Cartas)',
+  moedas: 'Oráculo das 3 Moedas',
+  dados: 'Oráculo dos 3 Dados',
+  numerology: 'Numerologia da Alma',
+  cabala: 'Cabala e Anjo Guardião',
+  cabala_letras: 'Cabala: as 22 Letras Sagradas',
+  anjos_72: 'Os 72 Anjos',
+  daimons_72: 'Os 72 Daimons',
+  astrology: 'Astrologia e Horário Planetário',
+  lua_ceu: 'Lua e Céu de Agora',
+  premium_complete: 'Grande Consulta Completa',
+};

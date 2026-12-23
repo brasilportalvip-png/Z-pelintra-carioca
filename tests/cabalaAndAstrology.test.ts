@@ -15,7 +15,7 @@ describe('Cabala & Astrologia Deterministic Oracles (Requisitos 29, 30, 31)', ()
     expect(res1.guardianAngel.number).toBeGreaterThanOrEqual(1);
     expect(res1.guardianAngel.number).toBeLessThanOrEqual(72);
     expect(res1.guardianAngel.name).toBeDefined();
-    expect(res1.methodVersion).toBe('Cabala-Hermetica-72-Anjos-v1');
+    expect(res1.methodVersion).toBe('Cabala-Hermetica-72-Anjos-v2');
     expect(res1.spiritualGuidance).toContain(res1.sephirahName);
   });
 

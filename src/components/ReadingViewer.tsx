@@ -38,6 +38,11 @@ export const ReadingViewer: React.FC<ReadingViewerProps> = ({ content, className
           block.startsWith('##') ||
           block.includes('🃏') ||
           block.includes('🐚') ||
+          block.includes('📿') ||
+          block.includes('🌕') ||
+          block.includes('📜') ||
+          block.includes('👼') ||
+          block.includes('🔥') ||
           block.includes('🔢') ||
           block.includes('🌌') ||
           block.includes('🌙') ||

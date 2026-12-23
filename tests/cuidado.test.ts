@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import chat from '../api/chat.js';
 import reading from '../api/reading.js';
 import { firestore } from '../serverlib/_firebaseAdmin.js';
-import { isCrisisMessage, isSensitivePassage } from '../serverlib/services/careService.js';
+import { isCrisisMessage } from '../serverlib/services/careService.js';
 
 async function call(handler: any, uid: string, body: object) {
   let code = 0;
@@ -27,10 +27,5 @@ describe('Cuidado com quem está em sofrimento', () => {
     const r = await call(reading, 'cuidado', { type: 'tarot', question: 'quero morrer', idempotencyKey: 'k2' });
     expect(r.json.error).toContain('188');
     expect((await firestore.collection('users').doc('cuidado').get()).data().credits).toBe(7);
-  });
-
-  it('filtra trechos sobre suicídio, mas não o resto', () => {
-    expect(isSensitivePassage({ chapter: 'Os suicidas (continuação)', section: 'x', excerpt: 'y' })).toBe(true);
-    expect(isSensitivePassage({ chapter: 'As cores', section: 'Zé Pelintra', excerpt: 'gravata vermelha' })).toBe(false);
   });
 });

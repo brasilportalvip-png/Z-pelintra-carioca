@@ -26,8 +26,3 @@ export const CRISIS_REPLY = [
   'O CVV atende de graça, 24 horas, pelo telefone 188 e pelo site cvv.org.br. Se houver perigo agora, ligue 192 (SAMU) ou vá ao pronto-socorro mais próximo.',
   'Tem alguém perto de você neste momento? Esta conversa não gastou seus créditos.',
 ].join('\n\n');
-
-/** Trechos que não devem ir para uma consulta: suicídio e previsão de morte. A carta O Enforcado pode. */
-export function isSensitivePassage(hit: { chapter: string; section: string; excerpt: string }): boolean {
-  return /suicid|\bse mat(ar|ou)\b|\benforc(ar|ou|amento)\b|tir(ar|ou) a propria vida|\b(pode|podera|vai|deve) morrer\b/.test(normalize(`${hit.chapter} ${hit.section} ${hit.excerpt}`));
-}

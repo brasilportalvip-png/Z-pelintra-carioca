@@ -1,3 +1,8 @@
+import type { Angel } from '../oraculos/angelsEngine.js';
+import type { DaimonResult } from '../oraculos/daimonsEngine.js';
+import type { LetterDraw } from '../oraculos/hebrewLettersEngine.js';
+import type { IfaResult } from '../oraculos/ifaEngine.js';
+import type { SkyResult } from '../oraculos/skyEngine.js';
 export interface NatalData {
   fullName: string;
   birthDate: string; // YYYY-MM-DD or DD/MM/AAAA
@@ -112,6 +117,13 @@ export interface OracleRawResult {
   baralhoTradicional?: any;
   moedas?: any;
   dados?: any;
+  /** Segunda caída do jogo de búzios completo. */
+  buziosSegundaCaida?: BuziosResult;
+  ifa?: IfaResult;
+  ceu?: SkyResult;
+  letras?: LetterDraw[];
+  anjos?: { guardiao: Angel & { period: string }; mensageiro: Angel };
+  daimon?: DaimonResult;
   customDetails?: Record<string, any>;
 }
 
@@ -119,7 +131,7 @@ export interface OracleReadingRecord {
   id: string;
   readingId: string;
   uid: string;
-  oracleType: 'tarot' | 'baralho_cigano' | 'baralho_tradicional' | 'buzios' | 'moedas' | 'dados' | 'numerology' | 'odu' | 'cabala' | 'astrology' | 'premium_complete';
+  oracleType: 'tarot' | 'baralho_cigano' | 'baralho_tradicional' | 'buzios' | 'moedas' | 'dados' | 'numerology' | 'odu' | 'cabala' | 'astrology' | 'premium_complete' | 'ifa_256' | 'lua_ceu' | 'cabala_letras' | 'buzios_completo' | 'anjos_72' | 'daimons_72';
   spreadType?: string;
   question: string;
   intent: IntentAnalysis;

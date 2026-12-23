@@ -138,6 +138,7 @@ async function loadOrCreateProfile(firebaseUser: FirebaseUser): Promise<UserProf
 const HISTORY_LIMIT = 50;
 const readingTitle = (id: string, data: Record<string, any>): string => {
   if (id.startsWith('read_love_') || data.spreadType === 'love_synastry') return 'Compatibilidade Amorosa';
+  if (data.spreadType === 'conselho_entidade') return `Conselho de ${data.rawResult?.entity || 'uma entidade'}`;
   if (id.startsWith('read_chat_')) return 'Conversa no chat';
   return ORACLE_TITLES[data.oracleType] || 'Consulta';
 };

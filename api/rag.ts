@@ -30,6 +30,7 @@ import {
 } from '../serverlib/services/ragCloud.js';
 import { requireAdmin, requireAuth, type AuthenticatedRequest } from '../serverlib/middleware/auth.js';
 import { DescribeSchema, describeBook } from '../serverlib/services/ragDescribeService.js';
+import { getFalange } from '../serverlib/services/falangeService.js';
 import { logger } from '../serverlib/services/logger.js';
 
 const TraditionEnum = z.enum(RELIGIOUS_AREAS);
@@ -105,7 +106,7 @@ export default async function handler(req: Request, res: Response) {
   try {
     if (req.method === 'GET') {
       // Texto integral das obras, grafo, auditoria e backup: só administrador.
-      const isPublicRead = action === 'status' || action === 'catalog';
+      const isPublicRead = action === 'status' || action === 'catalog' || action === 'falange';
       const auth = await authorizeRag(req, res, isPublicRead ? 'read' : 'admin');
       if (!auth.ok) return;
 
@@ -123,6 +124,14 @@ export default async function handler(req: Request, res: Response) {
           crossReferencesCount: graph.crossReferences.length,
           catalog,
         });
+      }
+
+      // Página Falange: o que o livro diz de cada entidade.
+      if (action === 'falange') {
+        const falange = await getFalange();
+        return falange
+          ? res.status(200).json(falange)
+          : res.status(404).json({ error: 'A Parte III do livro não está no Cérebro agora.', code: 'BOOK_NOT_FOUND' });
       }
 
       if (action === 'book') {

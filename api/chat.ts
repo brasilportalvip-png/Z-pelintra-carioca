@@ -29,6 +29,8 @@ import {
 } from '../serverlib/services/spiritualProfileService.js';
 import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPersona.js';
 import { getBookContext, oracleBookQuestions } from '../serverlib/services/bookContextService.js';
+import { falangeContext, mentionedFalange } from '../serverlib/services/falangeService.js';
+import { findFalange } from '../src/data/falange.js';
 import { CRISIS_REPLY, isCrisisMessage } from '../serverlib/services/careService.js';
 
 export type ChatMessageType = 'CONVERSATION' | 'SUPPORT' | 'ORACLE_QUESTION' | 'ORACLE_FOLLOWUP';
@@ -127,6 +129,8 @@ export default async function handler(req: Request, res: Response) {
   }
 
   const activeName = pomboGiraName || 'Zé Pelintra Carioca das Almas';
+  // Página Falange: quem dá o conselho é a entidade escolhida, sem jogo nenhum.
+  const speaker = findFalange(activeName);
 
   // 1. Classify Message Type: CONVERSATION, SUPPORT, ORACLE_QUESTION, ORACLE_FOLLOWUP
   const messageType = classifyChatMessageType(message, history?.length || 0);
@@ -244,10 +248,12 @@ if (opCheck.status === 'processing') {
 try {
   // 5. Oracle Execution: REAL DRAW BEFORE GEMINI (GEMINI NEVER INVENTS CARDS)
   // Joga o que a pessoa pediu. Se ela citou um odù pelo nome, não sorteia outro: explica aquele.
-  const askedOdu = messageType === 'ORACLE_QUESTION' ? namedOdu(message) : undefined;
-  const draw: ChatDraw | undefined = messageType === 'ORACLE_QUESTION' && !askedOdu ? drawForChat(message, natalData, userTimezone) : undefined;
+  const askedOdu = messageType === 'ORACLE_QUESTION' && !speaker ? namedOdu(message) : undefined;
+  const draw: ChatDraw | undefined = messageType === 'ORACLE_QUESTION' && !askedOdu && !speaker ? drawForChat(message, natalData, userTimezone) : undefined;
   const rawOracleResult: any = draw?.raw;
-  const drawRule = draw
+  const drawRule = speaker
+    ? `Quem dá este conselho é ${speaker.name}. Nenhum jogo foi feito: não diga que saiu carta, odù ou búzio. Fale de si só com o que está na ficha do livro, abaixo. Não invente história, reino, falange, ponto nem oferenda; o que a ficha não trouxer, não afirme. O conselho é para a vida da pessoa, no jeito desta entidade.`
+    : draw
     ? `O sistema realizou um sorteio ou cálculo digital REAL para esta pergunta (${draw.type}). Interprete EXATAMENTE o que saiu, abaixo. Não invente cartas, odùs ou resultados diferentes.\n${METHOD_NOTES[draw.type] || ''}`
     : askedOdu
       ? `A pessoa perguntou sobre o odù ${askedOdu.name}. Nenhum jogo foi feito: não diga que este odù saiu para ela. Responda sobre ele como o livro ensina.`
@@ -261,10 +267,11 @@ try {
   });
 
   // Livros do Cérebro: a pergunta e a carta que saiu.
-  const bookContext = await getBookContext(
+  const entityContext = await falangeContext(speaker || mentionedFalange(message), correlationId);
+  const bookContext = speaker && entityContext ? '' : await getBookContext(
     draw?.raw.ifa || draw?.raw.buzios || askedOdu
       ? oracleBookQuestions(askedOdu ? askedOdu.raw : rawOracleResult, message)
-      : [{ query: message, take: 5 }, ...oracleBookQuestions(rawOracleResult || {}, '')],
+      : [{ query: speaker ? `${speaker.name} Exu Pombagira ponto oferenda` : message, take: 5 }, ...oracleBookQuestions(rawOracleResult || {}, '')],
     correlationId
   );
 
@@ -277,7 +284,7 @@ Saudação apropriada ao horário: "${temporal.greeting}".
 Desenvolva a resposta com naturalidade e profundidade (entre 700 e 2.800 caracteres), em português brasileiro natural, sem cortar no meio.
 ${repetition.isRepeatedQuestion ? `Nota de repetição: ${repetition.adviceGuidance}` : ''}
 
-${spiritualContext.systemContext}${buildRecentConversation(history)}${bookContext}
+${spiritualContext.systemContext}${buildRecentConversation(history)}${entityContext}${bookContext}
 `.trim();
 
   
@@ -305,11 +312,11 @@ ${spiritualContext.systemContext}${buildRecentConversation(history)}${bookContex
       readingId: chatReadingId,
       uid: user.uid,
       oracleType: draw?.type || (askedOdu ? 'odu' : 'tarot'),
-      spreadType: messageType === 'ORACLE_FOLLOWUP' ? 'chat_followup' : askedOdu ? 'chat_odu' : draw?.type === 'tarot' ? 'uma_carta' : 'chat',
+      spreadType: speaker ? 'conselho_entidade' : messageType === 'ORACLE_FOLLOWUP' ? 'chat_followup' : askedOdu ? 'chat_odu' : draw?.type === 'tarot' ? 'uma_carta' : 'chat',
       question: message,
       intent,
       natalSnapshot: natalData,
-      rawResult: rawOracleResult || { followup: true, prompt: message },
+      rawResult: speaker ? { entity: speaker.name } : rawOracleResult || { followup: true, prompt: message },
       interpretationHtml: geminiResult.text,
       practicalAdvice: 'Siga com firmeza e mantenha seu coração sereno.',
       modelUsed: geminiResult.modelUsed,

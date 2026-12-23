@@ -28,7 +28,7 @@ import {
   recordSpiritualEvent,
 } from '../serverlib/services/spiritualProfileService.js';
 import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPersona.js';
-import { requireBookContext, oracleBookQuestions } from '../serverlib/services/bookContextService.js';
+import { requireBookContext, oracleBookQuestions, writingTime } from '../serverlib/services/bookContextService.js';
 import { perguntasLivres } from '../serverlib/services/bookSubjects.js';
 import { falangeContext, mentionedFalange } from '../serverlib/services/falangeService.js';
 import { findFalange } from '../src/data/falange.js';
@@ -286,6 +286,7 @@ try {
     // Odù explicado sem jogo não fica guardado como resultado: vale o nome dito nas últimas falas.
     ? namedOdu((history || []).slice(-2).map((m) => m.text).join(' '))?.raw || await lastConversationResult(user.uid, conversationId)
     : null;
+  const bookStart = Date.now();
   const bookContext = speaker && entityContext ? '' : await requireBookContext(
     draw?.raw.ifa || draw?.raw.buzios || askedOdu
       ? oracleBookQuestions(askedOdu ? askedOdu.raw : rawOracleResult, message)
@@ -318,6 +319,7 @@ ${speaker ? '' : `${siteGuideText({ credits: debitResult.newBalance, books: awai
       rawOracleResult,
       temperature: 0.8,
       maxTokens: 1800,
+      globalTimeoutMs: writingTime(bookStart),
       correlationId,
     });
 

@@ -9,7 +9,7 @@ import { rollThreeDice } from './dadosEngine.js';
 import { drawDaimon } from './daimonsEngine.js';
 import { drawHebrewLetters } from './hebrewLettersEngine.js';
 import { ifaOdu, IFA_ODUS, throwOpele, type IfaResult } from './ifaEngine.js';
-import { tossThreeCoins } from './moedasEngine.js';
+import { castThreeCoins } from './moedasEngine.js';
 import { calculateNumerology } from './numerologyEngine.js';
 import { readSky } from './skyEngine.js';
 import { drawTarotCards } from './tarotEngine.js';
@@ -113,7 +113,7 @@ export function drawForChat(message: string, natal: NatalData, timezone: string)
     case 'numerology': return { type, raw: { numerology: calculateNumerology(natal.fullName, natal.birthDate) } };
     case 'astrology': return { type, raw: { astrology: calculateAstrology(natal.birthDate, natal.birthTime, timezone) } };
     case 'lua_ceu': return { type, raw: { ceu: readSky(new Date(), timezone) } };
-    case 'moedas': return { type, raw: { moedas: tossThreeCoins() } };
+    case 'moedas': return { type, raw: { moedas: castThreeCoins() } };
     case 'dados': return { type, raw: { dados: rollThreeDice() } };
     default: {
       const tarotSpread = drawTarotCards(1);

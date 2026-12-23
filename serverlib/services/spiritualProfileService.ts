@@ -1,3 +1,5 @@
+import { coinsText } from '../../src/oraculos/moedasEngine.js';
+import { diceText } from '../../src/oraculos/dadosEngine.js';
 import crypto from 'crypto';
 import { firestore } from '../_firebaseAdmin.js';
 import { calculateNumerology, calculatePersonalYear } from '../../src/oraculos/numerologyEngine.js';
@@ -477,16 +479,14 @@ ${rawOracleResult.baralhoTradicional.cards.map((p: any) => `${p.label}: ${p.card
     if (rawOracleResult.moedas) {
       oracleDrawContext += `
 --- LANÇAMENTO REAL DAS 3 MOEDAS ---
-Resultado: ${rawOracleResult.moedas.coins.join(', ')} (${rawOracleResult.moedas.patternName})
-${rawOracleResult.moedas.energy} | Orientação: ${rawOracleResult.moedas.advice}
+${coinsText(rawOracleResult.moedas)}
 `;
     }
 
     if (rawOracleResult.dados) {
       oracleDrawContext += `
 --- LANÇAMENTO REAL DOS 3 DADOS ---
-Dados: ${rawOracleResult.dados.dice.join(', ')} (Soma ${rawOracleResult.dados.total}) — ${rawOracleResult.dados.pattern}
-${rawOracleResult.dados.energy} | Orientação: ${rawOracleResult.dados.advice}
+${diceText(rawOracleResult.dados)}
 `;
     }
   }

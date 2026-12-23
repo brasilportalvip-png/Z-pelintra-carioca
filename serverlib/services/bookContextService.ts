@@ -64,9 +64,14 @@ const ODU_NAMES = [
   '', 'Okanran', 'Ejioko', 'Etaogundá', 'Irossun', 'Oxé', 'Obará', 'Odi', 'Ejionilé', 'Ossá', 'Ofun', 'Owarin', 'Ejilaxeborá', 'Ejiologbon', 'Iká', 'Obeogundá', 'Aláfia',
 ];
 
+/** Um capítulo do livro, na ordem em que está escrito. */
+const chapterOf = (query: string, chapter: RegExp, take: number, start = /./): BookQuestion => ({ query, wholeSection: { chapter, start }, take });
+
 /** O que procurar nos livros para cada tipo de jogo. */
 export function oracleBookQuestions(raw: OracleRawResult, question: string): BookQuestion[] {
   const list: BookQuestion[] = [];
+  // Capítulos de apoio: entram depois de tudo que saiu no jogo, se couberem.
+  const support: BookQuestion[] = [];
   for (const p of raw.tarotSpread || []) {
     const name = p.card?.name;
     if (!name) continue;
@@ -115,6 +120,9 @@ export function oracleBookQuestions(raw: OracleRawResult, question: string): Boo
   if (raw.numerology) {
     const n = String(raw.numerology.lifePathNumber);
     list.push({ query: `número ${n} palavras-chave luz sombra sentido dos números numerologia`, names: [n], topic: /sentido dos n[uú]meros|significado dos n[uú]meros/i, take: 1 });
+    // A leitura usa também expressão, alma, ano pessoal e lições: vai a tabela inteira e a explicação de cada conta.
+    support.push(chapterOf('O sentido dos números palavras-chave luz sombra', /^O sentido dos n[uú]meros/i, 2));
+    support.push(chapterOf('O mapa numerológico como se calcula o que revela lições dívidas cármicas', /^O mapa numerol[oó]gico/i, 1));
   }
   if (raw.cabala?.sephirahName) {
     const name = String(raw.cabala.sephirahName).replace(/\s*\(.*$/, '');
@@ -125,8 +133,13 @@ export function oracleBookQuestions(raw: OracleRawResult, question: string): Boo
     const angel = raw.cabala.guardianAngel;
     list.push({ query: `Gênio ${angel.name} dias que rege influência boa influência contrária`, names: [angel.name], line: new RegExp(`Gênio: ${angel.number} —`), topic: /g[eê]nios|72 anjos/i, take: 1 });
   }
+  if (raw.cabala?.sephirahName) support.push(chapterOf('Poderosa oração ao anjo da guarda para fortalecer o espírito', /^Mais ora[cç][oõ]es de prote[cç][aã]o/i, 2, /anjo da guarda/i));
   if (raw.astrology?.sunSign) {
     list.push({ query: `${raw.astrology.sunSign} símbolo elemento modalidade regente palavras-chave signo`, names: [raw.astrology.sunSign], topic: /signo|astrol/i, take: 1 });
+  }
+  if (raw.astrology?.sunSign) {
+    list.push({ query: `O Sol a Lua e o Ascendente em ${raw.astrology.sunSign} como é como sente`, names: [raw.astrology.sunSign], topic: /lua e o ascendente|lua em cada signo|lua nos signos/i, take: 1 });
+    support.push(chapterOf('Os planetas (os astros) o que representa domicílio exaltação exílio queda', /^Os planetas/i, 2));
   }
   if (raw.buziosSegundaCaida) list.push(...oracleBookQuestions({ buzios: raw.buziosSegundaCaida }, ''));
   if (raw.ifa) list.push({ query: `O que ${raw.ifa.name} diz na consulta`, names: [raw.ifa.name], wholeChapter: true, take: 7 });
@@ -151,7 +164,7 @@ export function oracleBookQuestions(raw: OracleRawResult, question: string): Boo
   if (raw.moedas) list.push({ query: 'jogar três moedas cara coroa oráculo consulta', names: ['moedas'], topic: /i ching|moeda|manci|or[aá]culo/i, take: 1 });
   if (raw.dados) list.push({ query: 'oráculo dos dados lançar três dados soma sentido', names: ['dados'], topic: /dados|manci|or[aá]culo/i, take: 1 });
   // Sobra sempre um lugar para a pergunta da pessoa.
-  const picked = list.slice(0, MAX_QUESTIONS - 1);
+  const picked = [...list, ...support].slice(0, MAX_QUESTIONS - 1);
   const odus = [raw.ifa?.name, ...[raw.buzios, raw.buziosSegundaCaida].map((b) => b && ODU_NAMES[b.openCount])].filter((n): n is string => Boolean(n));
   if (question.trim()) {
     picked.push(odus.length > 0 ? { query: `${odus.join(' ')} ${question}`, onlyOdus: odus, take: 2 } : { query: question, take: 2 });

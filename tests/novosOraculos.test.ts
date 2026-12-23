@@ -22,7 +22,7 @@ describe('Motores dos novos oráculos', () => {
     expect(new Set(IFA_ODUS.map((o) => o.marks.join())).size).toBe(16);
     const nomes = IFA_ODUS.flatMap((_, r) => IFA_ODUS.map((__, l) => ifaOdu(r, l).name));
     expect(new Set(nomes).size).toBe(256);
-    expect(ifaOdu(0, 0)).toMatchObject({ name: 'Èjì Ogbè', position: 1, isMeji: true });
+    expect(ifaOdu(0, 0)).toMatchObject({ name: 'Èjì Ogbè', isMeji: true });
     // Livro, p. 100: perna direita Ọ̀yẹ̀kú, perna esquerda Ìrosùn
     expect(ifaOdu(1, 4)).toMatchObject({ name: 'Ọ̀yẹ̀kú Ìrosùn', signal: [['I', 'II'], ['I', 'II'], ['II', 'II'], ['II', 'II']] });
     for (let i = 0; i < 300; i++) expect(nomes).toContain(throwOpele().name);

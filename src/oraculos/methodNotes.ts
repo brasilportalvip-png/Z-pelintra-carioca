@@ -1,5 +1,9 @@
 /** Orientação própria dos métodos novos. */
 export const METHOD_NOTES: Record<string, string> = {
+  numerology:
+    'Leia o caminho de vida (é o mesmo que destino), a expressão, a alma, o ano pessoal e as lições cármicas (os números que faltam no nome), cada um com o sentido que a tabela do livro traz.',
+  cabala:
+    'Leia a sefirá e o anjo da guarda como o livro traz, com a influência boa e a contrária. Para pedir ajuda ao anjo, use a oração ao anjo da guarda que estiver no trecho do livro, sem inventar outra.',
   ifa_256:
     'Odù sorteado no opelê: a perna direita é a força principal e a esquerda a completa. Leia o odù como o livro traz: o que ele diz na consulta, o ire e o osogbo, um itan dele, os preceitos e o ebó que o livro ensina, e o conselho central para a pergunta.',
   buzios_completo:

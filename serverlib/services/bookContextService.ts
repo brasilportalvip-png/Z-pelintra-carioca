@@ -27,7 +27,7 @@ export interface BookQuestion {
 
 const TIMEOUT_MS = 9_000;
 const MAX_QUESTIONS = 20; // a consulta completa junta todos os jogos
-const MAX_PASSAGES = 28;
+const MAX_PASSAGES = 30;
 const PASSAGE_CHARS = 1_800; // o fragmento inteiro, sem cortar o livro
 
 const plain = (t: string) => normalizeText(t).replace(/[^a-z0-9]+/g, ' ').trim();
@@ -94,9 +94,9 @@ export function oracleBookQuestions(raw: OracleRawResult, question: string): Boo
         wholeSection: {
           chapter: /^o jogo de b[uú]zios \(I\)/i,
           start: /^os eb[oó]s de od[uù]/i,
-          keep: new RegExp(`^\\s*(O que vai em todo eb[oó]|Os cuidados de todo eb[oó]|${open}\\s+\\p{Lu})`, 'mu'),
+          keep: new RegExp(`^\\s*(O que vai em todo eb[oó]|Os cuidados de todo eb[oó]|.*n[aã]o se canta cantiga|.*s[oó] pode ser passado por|${open}\\s+\\p{Lu})`, 'mu'),
         },
-        take: 5,
+        take: 7,
       });
     }
   }

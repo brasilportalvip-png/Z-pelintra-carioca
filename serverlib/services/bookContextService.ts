@@ -296,7 +296,21 @@ async function wholeEntries(hits: RagSearchHit[], entry: RegExp): Promise<RagSea
 
 const search = (query: string, limit: number) => (isCloudBrain() ? cloudQuery : deepQuery)({ query, limit, useAiSynthesis: false, fullText: true });
 
-export async function getBookContext(questions: BookQuestion[], correlationId?: string): Promise<string> {
+/**
+ * Consulta paga nunca sai sem o livro: tenta duas vezes e, se ele não abrir, para tudo
+ * (quem chama devolve os créditos). Livro sem trecho sobre o assunto não é falha.
+ */
+export async function requireBookContext(questions: BookQuestion[], correlationId?: string): Promise<string> {
+  const status = { failed: false };
+  for (let i = 0; i < 2; i++) {
+    const text = await getBookContext(questions, correlationId, status);
+    if (!status.failed) return text;
+  }
+  throw new Error('BOOK_UNAVAILABLE');
+}
+
+export async function getBookContext(questions: BookQuestion[], correlationId?: string, status?: { failed: boolean }): Promise<string> {
+  if (status) status.failed = false;
   if (questions.length === 0 || (!isCloudBrain() && loadCatalog().length === 0)) return '';
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -320,6 +334,7 @@ export async function getBookContext(questions: BookQuestion[], correlationId?: 
       ...unique.map((h, i) => `${i + 1}. ${h.citationLabel}: "${h.text}"`),
     ].join('\n');
   } catch (err) {
+    if (status) status.failed = true;
     logger.warn('Books unavailable; continuing without them', { error: String(err).slice(0, 300) }, correlationId);
     return '';
   } finally {

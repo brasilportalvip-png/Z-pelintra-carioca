@@ -23,7 +23,7 @@ import {
   failOperation,
 } from '../serverlib/services/operationService.js';
 import type { OracleReadingRecord, NatalData } from '../src/types/spiritual.js';
-import { getBookContext, oracleBookQuestions } from '../serverlib/services/bookContextService.js';
+import { requireBookContext, oracleBookQuestions } from '../serverlib/services/bookContextService.js';
 import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPersona.js';
 import { z } from 'zod';
 
@@ -165,13 +165,14 @@ if (opCheck.status === 'processing') {
 
   // Livros do Cérebro: os dois signos, as três cartas e o tema da relação.
   const signs = [...new Set([synastryReport.person1.astrology.sunSign, synastryReport.person2.astrology.sunSign])];
-  const bookContext = await getBookContext(
+  let bookFailed = false;
+  const bookContext = await requireBookContext(
     [
       ...signs.flatMap((sunSign) => oracleBookQuestions({ astrology: { sunSign } }, '')),
       ...oracleBookQuestions({ tarotSpread: synastryReport.tarotSpread }, 'amor entre o casal, união, respeito e confiança no relacionamento'),
     ],
     correlationId
-  );
+  ).catch(() => { bookFailed = true; return ''; });
 
   // 5. Structure AI Prompt respecting official reading order
   const systemInstruction = `
@@ -207,6 +208,7 @@ ${bookContext}
   // 6. Call Gemini with Fallback
   let geminiResult;
   try {
+    if (bookFailed) throw new Error('BOOK_UNAVAILABLE');
     geminiResult = await executeGeminiWithFallback({
       systemInstruction,
       userPrompt,

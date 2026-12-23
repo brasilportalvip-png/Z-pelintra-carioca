@@ -9,7 +9,7 @@ import { classifyIntent } from '../src/oraculos/intentClassifier.js';
 import { analyzeQuestionRepetition } from '../src/oraculos/antiRepetition.js';
 import { drawForChat, namedOdu, type ChatDraw } from '../src/oraculos/chatOracle.js';
 import { METHOD_NOTES } from '../src/oraculos/methodNotes.js';
-import { saveOracleReading } from '../src/oraculos/readingStorage.js';
+import { saveOracleReading, lastConversationResult } from '../src/oraculos/readingStorage.js';
 import {
   acquireOperation,
   completeOperation,
@@ -28,7 +28,8 @@ import {
   recordSpiritualEvent,
 } from '../serverlib/services/spiritualProfileService.js';
 import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPersona.js';
-import { getBookContext, oracleBookQuestions } from '../serverlib/services/bookContextService.js';
+import { requireBookContext, oracleBookQuestions } from '../serverlib/services/bookContextService.js';
+import { perguntasLivres } from '../serverlib/services/bookSubjects.js';
 import { falangeContext, mentionedFalange } from '../serverlib/services/falangeService.js';
 import { findFalange } from '../src/data/falange.js';
 import { siteGuideText, siteHelp } from '../src/data/siteGuide.js';
@@ -281,10 +282,17 @@ try {
 
   // Livros do Cérebro: a pergunta e a carta que saiu.
   const entityContext = await falangeContext(speaker || mentionedFalange(message), correlationId);
-  const bookContext = speaker && entityContext ? '' : await getBookContext(
+  const previousResult = messageType === 'ORACLE_FOLLOWUP' && !speaker 
+    // Odù explicado sem jogo não fica guardado como resultado: vale o nome dito nas últimas falas.
+    ? namedOdu((history || []).slice(-2).map((m) => m.text).join(' '))?.raw || await lastConversationResult(user.uid, conversationId)
+    : null;
+  const bookContext = speaker && entityContext ? '' : await requireBookContext(
     draw?.raw.ifa || draw?.raw.buzios || askedOdu
       ? oracleBookQuestions(askedOdu ? askedOdu.raw : rawOracleResult, message)
-      : [{ query: speaker ? `${speaker.name} Exu Pombagira ponto oferenda` : message, take: 5 }, ...oracleBookQuestions(rawOracleResult || {}, '')],
+      : [
+          ...(speaker ? [{ query: `${speaker.name} Exu Pombagira ponto oferenda`, take: 5 }] : perguntasLivres(message)),
+          ...oracleBookQuestions(rawOracleResult || previousResult || {}, ''),
+        ],
     correlationId
   );
 

@@ -5,6 +5,22 @@ import type { OracleReadingRecord } from '../types/spiritual.js';
 const testReadingsCache = new Map<string, OracleReadingRecord>();
 const testIdempotencyCache = new Map<string, string>(); // idempotencyKey -> readingId
 
+/** O jogo mais recente desta conversa, para o aprofundamento continuar no mesmo assunto do livro. */
+export async function lastConversationResult(uid: string, conversationId?: string): Promise<any | null> {
+  if (!conversationId) return null;
+  const isTest = process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST);
+  try {
+    const list: any[] = isTest
+      ? [...testReadingsCache.values()].filter((r: any) => r.conversationId === conversationId)
+      : (await firestore.collection('readings').where('conversationId', '==', conversationId).get()).docs.map((d: any) => d.data());
+    const played = list.filter((r) => r.uid === uid && r.rawResult && !r.rawResult.followup && !r.rawResult.entity);
+    played.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    return played[0]?.rawResult || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function saveOracleReading(
   record: OracleReadingRecord,
   idempotencyKey?: string

@@ -27,9 +27,8 @@ import {
   recordSpiritualEvent,
 } from '../serverlib/services/spiritualProfileService.js';
 import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPersona.js';
-import { deepQuery, loadCatalog as loadRagCatalog } from '../serverlib/services/ragService.js';
-import { cloudQuery, isCloudBrain } from '../serverlib/services/ragCloud.js';
-import { CRISIS_REPLY, isCrisisMessage, isSensitivePassage } from '../serverlib/services/careService.js';
+import { getBookContext, oracleBookQuestions } from '../serverlib/services/bookContextService.js';
+import { CRISIS_REPLY, isCrisisMessage } from '../serverlib/services/careService.js';
 
 export type ChatMessageType = 'CONVERSATION' | 'SUPPORT' | 'ORACLE_QUESTION' | 'ORACLE_FOLLOWUP';
 
@@ -261,26 +260,11 @@ try {
     rawOracleResult,
   });
 
-  // Optional read-only RAG citation lookup (only when books exist in the knowledge brain)
-  let ragContextBlock = '';
-  try {
-    if (isCloudBrain() || loadRagCatalog().length > 0) {
-      const ragRes = await (isCloudBrain() ? cloudQuery : deepQuery)({ query: message, limit: 15, useAiSynthesis: false });
-      const hits = ragRes.hits.filter((h) => !isSensitivePassage(h)).slice(0, 5);
-      if (hits.length > 0) {
-        ragContextBlock = [
-          '\n--- REFERÊNCIAS DO CÉREBRO RAG (NÃO INVENTAR CITAÇÕES; SEPARAR DOUTRINAS) ---',
-          ...hits.map(
-            (h, idx) =>
-              `${idx + 1}. ${h.citationLabel} [${h.epistemicType}]: "${h.excerpt.slice(0, 700).replace(/\s+/g, ' ').trim()}"`
-          ),
-        ].join('\n');
-      }
-    }
-  } catch (err) {
-    // O chat continua sem os livros, mas o motivo fica no registro.
-    logger.warn('RAG unavailable for chat', { error: String(err).slice(0, 300) }, correlationId);
-  }
+  // Livros do Cérebro: a pergunta e a carta que saiu.
+  const bookContext = await getBookContext(
+    [{ query: message, take: 5 }, ...oracleBookQuestions(rawOracleResult || {}, '')],
+    correlationId
+  );
 
   const systemInstruction = `
 ${personalidadeZePelintraSuprema(activeName)}
@@ -291,7 +275,7 @@ Saudação apropriada ao horário: "${temporal.greeting}".
 Desenvolva a resposta com naturalidade e profundidade (entre 700 e 2.800 caracteres), em português brasileiro natural, sem cortar no meio.
 ${repetition.isRepeatedQuestion ? `Nota de repetição: ${repetition.adviceGuidance}` : ''}
 
-${spiritualContext.systemContext}${buildRecentConversation(history)}${ragContextBlock}
+${spiritualContext.systemContext}${buildRecentConversation(history)}${bookContext}
 `.trim();
 
   

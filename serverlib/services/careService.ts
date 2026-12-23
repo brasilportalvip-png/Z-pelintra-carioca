@@ -27,7 +27,7 @@ export const CRISIS_REPLY = [
   'Tem alguém perto de você neste momento? Esta conversa não gastou seus créditos.',
 ].join('\n\n');
 
-/** Trechos dos livros que não devem aparecer no chat, onde a pessoa pode estar fragilizada. */
+/** Trechos que não devem ir para uma consulta: suicídio e previsão de morte. A carta O Enforcado pode. */
 export function isSensitivePassage(hit: { chapter: string; section: string; excerpt: string }): boolean {
-  return /suicid|\bse mat(ar|ou)\b|enforc|tir(ar|ou) a propria vida/.test(normalize(`${hit.chapter} ${hit.section} ${hit.excerpt}`));
+  return /suicid|\bse mat(ar|ou)\b|\benforc(ar|ou|amento)\b|tir(ar|ou) a propria vida|\b(pode|podera|vai|deve) morrer\b/.test(normalize(`${hit.chapter} ${hit.section} ${hit.excerpt}`));
 }

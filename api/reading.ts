@@ -16,6 +16,11 @@ import { tossThreeCoins } from '../src/oraculos/moedasEngine.js';
 import { rollThreeDice } from '../src/oraculos/dadosEngine.js';
 import { getBookContext, oracleBookQuestions } from '../serverlib/services/bookContextService.js';
 import { CRISIS_REPLY, isCrisisMessage } from '../serverlib/services/careService.js';
+import { throwOpele } from '../src/oraculos/ifaEngine.js';
+import { readSky } from '../src/oraculos/skyEngine.js';
+import { drawHebrewLetters } from '../src/oraculos/hebrewLettersEngine.js';
+import { drawAngel, guardianAngel } from '../src/oraculos/angelsEngine.js';
+import { drawDaimon } from '../src/oraculos/daimonsEngine.js';
 import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPersona.js';
 import {
   saveOracleReading,
@@ -260,7 +265,7 @@ try {
   }
 
   if (type === 'cabala' || type === 'premium_complete') {
-    rawResult.cabala = calculateCabala(natalSnapshot.birthDate);
+    rawResult.cabala = calculateCabala(natalSnapshot.birthDate, natalSnapshot.birthTime);
   }
 
   if (type === 'astrology' || type === 'premium_complete') {
@@ -276,6 +281,18 @@ try {
       description: buz.oduEnergy,
     };
   }
+
+  if (type === 'buzios_completo') {
+    rawResult.buzios = throwBuzios();
+    rawResult.buziosSegundaCaida = throwBuzios();
+  }
+  if (type === 'ifa_256') rawResult.ifa = throwOpele();
+  if (type === 'lua_ceu') rawResult.ceu = readSky(new Date(), userTimezone);
+  if (type === 'cabala_letras') rawResult.letras = drawHebrewLetters();
+  if (type === 'anjos_72') {
+    rawResult.anjos = { guardiao: guardianAngel(natalSnapshot.birthDate, natalSnapshot.birthTime), mensageiro: drawAngel() };
+  }
+  if (type === 'daimons_72') rawResult.daimon = drawDaimon();
 
   const newReadingId = `read_${crypto.randomUUID()}`;
 
@@ -310,6 +327,7 @@ ${personalidadeZePelintraSuprema('Zé Pelintra Carioca')}
 REGRAS DO MÉTODO (${type}):
 Você recebeu os resultados VERDADEIROS calculados pelo servidor. Não invente cartas, moedas, dados ou búzios diferentes dos enviados.
 Explique cada posição/resultado e sintetize uma reflexão clara e prática. Produza uma interpretação completa e bem estruturada (entre 1.200 e 3.200 caracteres), sem cortar no meio e sem fazer previsões fatais ou promessas absolutas.
+${METHOD_NOTES[type] || ''}
 
 ${spiritualSystemContext}${bookContext}
 `.trim();
@@ -439,6 +457,22 @@ ${spiritualSystemContext}${bookContext}
 }
 }
 
+/** Orientação própria dos métodos novos. */
+const METHOD_NOTES: Record<string, string> = {
+  ifa_256:
+    'Odù sorteado no opelê: a perna direita é a força principal e a esquerda a completa. Conte o que esse odù ensina, uma história dele se os livros trouxerem, e um conselho prático. Não mande fazer sacrifício de animal. Diga que oferenda e iniciação se tratam com um babalaô de confiança.',
+  buzios_completo:
+    'Duas caídas: o primeiro odù (buzios) é o principal, quem fala pela pessoa; o segundo (buziosSegundaCaida) completa o recado. Leia os dois separados e depois juntos. Se for o mesmo, o recado está reforçado.',
+  lua_ceu:
+    'Posições reais do céu neste momento, por cálculo astronômico. Não invente outras. Fale da fase da Lua, da Lua no signo e do que o momento favorece, e cite as próximas fases com as datas fornecidas.',
+  cabala_letras:
+    'Três letras hebraicas sorteadas: Situação, Desafio e Direção. Use o sentido da palavra, o caminho entre as esferas e o arcano de cada uma.',
+  anjos_72:
+    'O guardião vem do nascimento e não muda; o mensageiro foi sorteado para esta pergunta. Fale dos dois com ternura e termine com uma prece curta escrita por você.',
+  daimons_72:
+    'Trate o daimon como uma força interior: o desejo, o medo ou o orgulho que a pessoa precisa conhecer para não ser mandada por ele. Mostre o lado difícil e a força que nasce dele, e termine com o anjo que o equilibra. Não assuste. Nunca ensine evocação, selo, pacto, oferenda ou pedido ao daimon, nem diga que a pessoa está possuída ou perseguida.',
+};
+
 function buildStructuredLocalInterpretation(
   type: string,
   natal: NatalData,
@@ -493,6 +527,46 @@ function buildStructuredLocalInterpretation(
     <p>Caída com <strong>${raw.buzios.openCount} búzios abertos</strong> e <strong>${raw.buzios.closedCount} fechados</strong>.<br/>
     Odù Regente: <strong>${raw.buzios.oduName}</strong> — ${raw.buzios.oduEnergy}<br/>
     <em>Conselho do Odù:</em> ${raw.buzios.oduAdvice}</p>`;
+  }
+
+  if (raw.buziosSegundaCaida) {
+    body += `<h4>🐚 Segunda Caída:</h4>
+    <p><strong>${raw.buziosSegundaCaida.openCount} búzios abertos</strong> — Odù <strong>${raw.buziosSegundaCaida.oduName}</strong> — ${raw.buziosSegundaCaida.oduEnergy}<br/>
+    <em>O que completa:</em> ${raw.buziosSegundaCaida.oduAdvice}</p>`;
+  }
+
+  if (raw.ifa) {
+    body += `<h4>📿 Odù de Ifá: ${raw.ifa.name}</h4>
+    <p>Lugar ${raw.ifa.position} entre os 256. Sinal: ${raw.ifa.signal.map((l) => l.join(' ')).join(' / ')}</p>
+    <p>Força principal, ${raw.ifa.right}: ${raw.ifa.rightTheme}.</p>
+    ${raw.ifa.isMeji ? '<p>Odù duplo: a mesma força nas duas pernas, com recado mais forte.</p>' : `<p>O que completa, ${raw.ifa.left}: ${raw.ifa.leftTheme}.</p>`}`;
+  }
+
+  if (raw.ceu) {
+    body += `<h4>🌕 Lua e Céu de Agora:</h4>
+    <p><strong>${raw.ceu.phase}</strong>, ${raw.ceu.illumination}% iluminada, em <strong>${raw.ceu.moonSign}</strong>. Sol em ${raw.ceu.sunSign}.</p>
+    <p>${raw.ceu.planets.map((p) => `${p.name} em ${p.sign}${p.retrograde ? ' (retrógrado)' : ''}`).join(', ')}.</p>
+    <p>Próximas fases: ${raw.ceu.nextPhases.map((p) => `${p.name} em ${p.date}`).join('; ')}.</p>`;
+  }
+
+  if (raw.letras) {
+    body += '<h4>📜 As Letras Sagradas:</h4>';
+    raw.letras.forEach((d) => {
+      body += `<p><strong>${d.label}: ${d.letter.name} (${d.letter.letter})</strong> — ${d.letter.meaning}. Caminho ${d.letter.path}, entre ${d.letter.between}. Arcano: ${d.letter.arcanum}.</p>`;
+    });
+  }
+
+  if (raw.anjos) {
+    const { guardiao, mensageiro } = raw.anjos;
+    body += `<h4>👼 Os 72 Anjos:</h4>
+    <p>Anjo da guarda: <strong>${guardiao.name}</strong> (${guardiao.number}º, ${guardiao.choir}, dias ${guardiao.period}) — ${guardiao.virtue}.</p>
+    <p>Mensageiro desta pergunta: <strong>${mensageiro.name}</strong> (${mensageiro.number}º, ${mensageiro.choir}) — ${mensageiro.virtue}.</p>`;
+  }
+
+  if (raw.daimon) {
+    body += `<h4>🔥 Daimon: ${raw.daimon.name}</h4>
+    <p>${raw.daimon.number}º dos 72, ${raw.daimon.title}. Uma força para conhecer em você, não para temer.</p>
+    <p>Quem equilibra: o anjo <strong>${raw.daimon.balancingAngel.name}</strong> — ${raw.daimon.balancingAngel.virtue}.</p>`;
   }
 
   if (raw.numerology) {

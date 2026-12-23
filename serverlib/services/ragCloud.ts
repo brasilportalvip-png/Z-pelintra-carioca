@@ -484,6 +484,14 @@ export async function cloudBook(bookId: string, limit: number): Promise<{ book: 
   return { book: entry.book, chunks: chunks.slice(0, limit).map((c) => toChunk(entry.book, c)) };
 }
 
+/** Fragmentos vizinhos de um trecho, para ler o capítulo em volta dele. */
+export async function cloudAround(bookId: string, index: number, radius: number): Promise<RagChunk[]> {
+  const entry = (await load()).find((e) => e.book.bookId === bookId);
+  if (!entry?.store) return [];
+  const chunks = await readPacks(entry, Math.max(0, Math.floor((index - radius) / PACK_SIZE)), Math.ceil((index + radius + 1) / PACK_SIZE));
+  return chunks.map((c) => toChunk(entry.book, c));
+}
+
 /** Backup de uma obra por vez: o acervo inteiro não cabe numa resposta da Vercel. */
 export async function cloudExportBook(bookId: string): Promise<Pick<RagExportBundle, 'schemaVersion' | 'catalog' | 'chunks'> | null> {
   const got = await cloudBook(bookId, Infinity);
@@ -606,7 +614,7 @@ export async function cloudPrepare(): Promise<PrepareStatus> {
 export async function cloudQuery(params: DeepQueryParams): Promise<RagDeepQueryResponse> {
   const entries = await load();
   const query = String(params.query || '').trim();
-  const limit = Math.max(1, Math.min(20, params.limit || 8));
+  const limit = Math.max(1, Math.min(params.fullText ? 60 : 20, params.limit || 8));
   const wanted = params.traditions || [];
   const eligible = new Map(
     entries

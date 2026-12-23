@@ -5,6 +5,7 @@ import { motion } from 'motion/react';
 import { 
   Compass, Coins, Calendar, User, FileText, ChevronRight, HelpCircle, Check, Printer, ArrowLeft, RefreshCw, AlertTriangle
 } from 'lucide-react';
+import { ORACLE_TITLES } from '../config/oracleTitles';
 import { ReadingViewer } from '../components/ReadingViewer';
 import {
   READING_CONSULTATION_COST,
@@ -76,7 +77,7 @@ export const Readings: React.FC = () => {
     {
       id: 'odu',
       title: 'Odù Ifá Regente',
-      desc: 'Descubra qual Odù de nascimento rege seus caminhos espirituais atuais.',
+      desc: 'Uma caída de búzios que revela o Odù que rege o seu momento.',
       cost: READING_CONSULTATION_COST,
       icon: '✨'
     },
@@ -146,6 +147,54 @@ export const Readings: React.FC = () => {
       desc: 'Fase da lua regente, horário planetário e seu impacto astral.',
       cost: READING_CONSULTATION_COST,
       icon: '🌙'
+    },
+    {
+      id: 'ifa_256',
+      title: ORACLE_TITLES.ifa_256,
+      desc: 'Lançamento do opelê: um dos 256 odùs de Ifá, com o que ele ensina e o conselho para a sua pergunta.',
+      cost: READING_CONSULTATION_COST,
+      icon: '📿',
+      badge: 'NOVO'
+    },
+    {
+      id: 'buzios_completo',
+      title: ORACLE_TITLES.buzios_completo,
+      desc: 'Duas caídas dos 16 búzios: o odù principal que fala por você e o segundo que completa o recado.',
+      cost: READING_CONSULTATION_COST,
+      icon: '🐚',
+      badge: 'NOVO'
+    },
+    {
+      id: 'lua_ceu',
+      title: ORACLE_TITLES.lua_ceu,
+      desc: 'A Lua de verdade neste momento: fase, signo, planetas e as próximas datas para agir ou esperar.',
+      cost: READING_CONSULTATION_COST,
+      icon: '🌕',
+      badge: 'NOVO'
+    },
+    {
+      id: 'cabala_letras',
+      title: ORACLE_TITLES.cabala_letras,
+      desc: 'Três das 22 letras hebraicas e seus caminhos na Árvore da Vida: situação, desafio e direção.',
+      cost: READING_CONSULTATION_COST,
+      icon: '📜',
+      badge: 'NOVO'
+    },
+    {
+      id: 'anjos_72',
+      title: ORACLE_TITLES.anjos_72,
+      desc: 'O anjo da guarda do seu nascimento e um anjo mensageiro para a sua pergunta.',
+      cost: READING_CONSULTATION_COST,
+      icon: '👼',
+      badge: 'NOVO'
+    },
+    {
+      id: 'daimons_72',
+      title: ORACLE_TITLES.daimons_72,
+      desc: 'Uma das 72 forças da Goetia como espelho do que mexe com você por dentro, e o anjo que a equilibra.',
+      cost: READING_CONSULTATION_COST,
+      icon: '🔥',
+      badge: 'NOVO'
     },
     {
       id: 'premium_complete',

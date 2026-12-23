@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { ORACLE_TITLES } from '../config/oracleTitles.js';
 import type { UserProfile, ReadingHistory, DiaryEntry } from '../types/spiritual.js';
 import {
   auth,
@@ -211,7 +212,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             id: d.id,
             userId: uid,
             type: data.oracleType || 'tarot',
-            title: `Consulta de ${data.oracleType || 'Oráculo'}`,
+            title: ORACLE_TITLES[data.oracleType] || 'Consulta',
             date: data.createdAt || new Date().toISOString(),
             content: data.interpretationHtml,
             creditsUsed: data.creditCost || 1,

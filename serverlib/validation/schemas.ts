@@ -25,6 +25,12 @@ export const OracleReadingRequestSchema = z.object({
     'numerology',
     'cabala',
     'astrology',
+    'ifa_256',
+    'lua_ceu',
+    'cabala_letras',
+    'buzios_completo',
+    'anjos_72',
+    'daimons_72',
     'premium_complete'
   ]),
   question: z.string().max(2000).optional(),

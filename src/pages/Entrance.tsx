@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import SpecialTarotPlan from '../components/SpecialTarotPlan';
+import { BookOffer } from '../components/BookOffer.js';
 import { PWAInstallButton } from '../components/PWAInstallButton.js';
 import { useZePresence } from '../components/ZeInteractivePresence.js';
 import { useNavigate } from 'react-router-dom';
@@ -61,9 +61,9 @@ export const Entrance: React.FC = () => {
                 id="mp_subtitle"
                 className="mt-4 max-w-xl text-sm leading-relaxed text-gray-200 sm:text-base"
               >
-                Chapéu preto de faixa vermelha, terno alinhado, sorriso firme e papo reto.
-                Converse direto sobre amor, caminhos, trabalho, justiça e proteção com quem
-                separa ilusão de verdade.
+                Chapéu preto de faixa vermelha, terno na beca, sorriso largo e papo reto.
+                Chega junto pra falar de amor, trampo, justiça, proteção e caminho aberto com
+                quem sabe a diferença entre verdade e caô.
               </p>
 
               {/* Dynamic Mood Quote */}
@@ -99,8 +99,11 @@ export const Entrance: React.FC = () => {
               </div>
 
               <p className="text-xs font-medium text-[#F5D67A] tabular-nums">
-                07 créditos grátis ao criar sua conta · Cada consulta oracular utiliza 5 créditos
+                07 créditos grátis ao criar tua conta · Cada consulta usa 5 créditos
               </p>
+              <a href="#livro" className="inline-block text-sm font-semibold text-gray-100 underline decoration-[#D4AF37] underline-offset-4 hover:text-[#F5D67A]">
+                Conhece o livro da casa? São 3.985 páginas ↓
+              </a>
             </div>
           </div>
 
@@ -177,6 +180,8 @@ export const Entrance: React.FC = () => {
           </div>
         </section>
 
+        <BookOffer />
+
         {/* Full-width Feature Strip */}
         <section
           id="mp_feature_highlights"
@@ -186,7 +191,7 @@ export const Entrance: React.FC = () => {
             <MessageCircle className="mb-3 h-5 w-5 text-[#F5D67A]" />
             <h3 className="font-serif text-base font-bold text-white">Papo Reto no Chat</h3>
             <p className="mt-1.5 text-xs leading-relaxed text-gray-300">
-              Respostas diretas com sabedoria de malandro carioca, sem enrolação e sem passar a mão na cabeça.
+              Resposta na lata, com a manha do malandro carioca. Sem enrolação e sem passar a mão na tua cabeça.
             </p>
           </div>
 
@@ -202,7 +207,7 @@ export const Entrance: React.FC = () => {
             <Heart className="mb-3 h-5 w-5 text-[#F5D67A]" />
             <h3 className="font-serif text-base font-bold text-white">Sinastria e Caminhos</h3>
             <p className="mt-1.5 text-xs leading-relaxed text-gray-300">
-              Análise profunda de compatibilidade afetiva e identificação do que é sentimento real ou ilusão.
+              Bota os dois nomes na mesa e vê se é paixão de verdade ou só fogo de palha.
             </p>
           </div>
 
@@ -210,7 +215,7 @@ export const Entrance: React.FC = () => {
             <Shield className="mb-3 h-5 w-5 text-[#F5D67A]" />
             <h3 className="font-serif text-base font-bold text-white">App Instalável & Seguro</h3>
             <p className="mt-1.5 text-xs leading-relaxed text-gray-300">
-              Baixe direto no seu celular, com conta protegida, histórico salvo e pagamentos pelo Mercado Pago.
+              Bota o Zé no teu celular: conta protegida, conversa guardada e pagamento pelo Mercado Pago.
             </p>
           </div>
         </section>
@@ -220,14 +225,14 @@ export const Entrance: React.FC = () => {
           <div className="flex flex-col justify-between gap-4 border-b border-white/10 pb-6 md:flex-row md:items-end">
             <div>
               <p className="text-xs font-semibold text-[#F5D67A]">
-                Reciprocidade e respeito · LivePix Oficial
+                Só pra quem quer · LivePix oficial
               </p>
               <h2 className="mt-1 font-serif text-2xl font-bold text-white sm:text-3xl">
                 Agrados & Presentes de Seu Zé
               </h2>
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-gray-300">
-                Tudo na vida tem seu valor. Quem gosta de ver Seu Zé bem servido de whisky, cerveja gelada,
-                charuto de chocolate, calabresa acebolada com limão e velas de 7, 17 ou 21 dias pode fortalecer por fora no LivePix.
+                Gostou da prosa e quer ver o Zé bem servido? Whisky, cerveja gelada, charuto de chocolate,
+                calabresa acebolada com limão, vela de 7, 17 ou 21 dias: escolhe aí e fortalece a casa pelo LivePix.
               </p>
             </div>
 
@@ -270,9 +275,6 @@ export const Entrance: React.FC = () => {
             ))}
           </div>
         </section>
-
-        {/* Preserved Special Tarot Plan */}
-        <SpecialTarotPlan />
 
         <p
           id="mp_disclaimer"

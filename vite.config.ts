@@ -1,14 +1,31 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import fs from 'fs';
 import path from 'path';
+import { headFor } from './src/data/seo';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+
+/** Uma cópia do index.html por página aberta, já com o título certo: o Google não precisa adivinhar. */
+const publicPages = () => ({
+  name: 'paginas-com-titulo',
+  apply: 'build' as const,
+  closeBundle() {
+    const dist = path.resolve(__dirname, 'dist');
+    const file = path.join(dist, 'index.html');
+    if (!fs.existsSync(file)) return;
+    const html = fs.readFileSync(file, 'utf-8');
+    fs.mkdirSync(path.join(dist, 'paginas'), { recursive: true });
+    for (const p of ['/cerebro', '/privacidade', '/termos']) fs.writeFileSync(path.join(dist, 'paginas', `${p.slice(1)}.html`), headFor(html, p));
+  },
+});
 
 export default defineConfig(() => {
   return {
     plugins: [
       react(),
       tailwindcss(),
+      publicPages(),
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: ['apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
@@ -16,7 +33,7 @@ export default defineConfig(() => {
           id: '/',
           name: 'Zé Pelintra Carioca — O Verdadeiro Malandro das Almas',
           short_name: 'Zé Pelintra',
-          description: 'Experiência digital de entretenimento e orientação espiritual baseada em IA com Tarot, Baralho Cigano, Baralho Tradicional, Búzios, Moedas e Dados.',
+          description: 'Entretenimento e orientação espiritual com Zé Pelintra Carioca: Tarot, Baralho Cigano, Baralho Tradicional, Búzios, Moedas e Dados.',
           theme_color: '#8B0000',
           background_color: '#070506',
           display: 'standalone',
@@ -48,9 +65,9 @@ export default defineConfig(() => {
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,jpg,svg,woff,woff2}'],
           // Leitor de PDF: só o administrador usa, não precisa ir para todo visitante.
-          globIgnores: ['**/pdf.worker-*.js', '**/pdfReader-*.js'],
+          globIgnores: ['**/pdf.worker-*.js', '**/pdfReader-*.js', 'guia/**', 'guia.html', 'guia.css', 'og.jpg', 'livro-*.jpg', 'image/**'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-          navigateFallbackDenylist: [/^\/api\//, /^\/excluir-conta/, /^\/politica-de-privacidade/],
+          navigateFallbackDenylist: [/^\/api\//, /^\/excluir-conta/, /^\/politica-de-privacidade/, /^\/guia/, /^\/sitemap\.xml$/, /^\/robots\.txt$/],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

@@ -5,7 +5,8 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 import { getStorage, type FirebaseStorage } from 'firebase/storage';
-import { getAnalytics, isSupported } from 'firebase/analytics';
+import { getAnalytics, isSupported, setAnalyticsCollectionEnabled } from 'firebase/analytics';
+import { cookieChoice, onCookieChange, type CookieChoice } from '../utils/consent.js';
 import appletConfig from '../../firebase-applet-config.json';
 
 const rawProjectId =
@@ -69,15 +70,26 @@ if (isFirebaseConfigured) {
   storage = getStorage(app);
 
   if (typeof window !== 'undefined') {
-    isSupported()
-      .then((supported) => {
-        if (supported && app) {
-          analytics = getAnalytics(app);
-        }
-      })
-      .catch(() => {
-        // Ignore analytics init failure
-      });
+    // A contagem de visitas só liga com o aceite de cookies, e desliga se a pessoa voltar atrás.
+    const applyChoice = (choice: CookieChoice | null) => {
+      if (choice !== 'all') {
+        if (analytics) setAnalyticsCollectionEnabled(analytics, false);
+        return;
+      }
+      if (analytics) {
+        setAnalyticsCollectionEnabled(analytics, true);
+        return;
+      }
+      isSupported()
+        .then((supported) => {
+          if (supported && app && cookieChoice() !== 'needed') analytics = getAnalytics(app);
+        })
+        .catch(() => {
+          // Ignore analytics init failure
+        });
+    };
+    applyChoice(cookieChoice());
+    onCookieChange(applyChoice);
   }
 }
 

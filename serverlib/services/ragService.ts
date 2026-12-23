@@ -1138,7 +1138,7 @@ export function buildAuditReport(catalog: RagBookRecord[], graph: RagConceptGrap
     gaps.push(`${traditionsEmpty.length} área(s) ainda sem livros indexados: ${traditionsEmpty.join(', ')}.`);
   }
   if (booksWithEmbeddings < catalog.length && catalog.length > 0) {
-    gaps.push('Parte das obras está indexada com BM25/TF-IDF sem embeddings vetoriais Gemini (configure GEMINI_API_KEY e ative embeddings para busca híbrida).');
+    gaps.push('Parte das obras está indexada com BM25/TF-IDF sem busca por significado (confira a chave do Google na Vercel).');
   }
 
   const report: RagAuditReport = {

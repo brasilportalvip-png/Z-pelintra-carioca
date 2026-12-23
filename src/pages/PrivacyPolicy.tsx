@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { openCookieNotice } from '../utils/consent.js';
 import { ShieldCheck, ArrowLeft, Lock, FileText, Trash2, Download } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../contexts/AppContext.js';
@@ -78,7 +79,7 @@ export const PrivacyPolicy: React.FC = () => {
               Política de Privacidade e Proteção de Dados (LGPD)
             </h1>
             <p className="text-xs text-gray-400">
-              Última atualização: Outubro de 2026 | Conformidade com a Lei Federal nº 13.709/2018
+              Última atualização: Dezembro de 2026 | Conformidade com a Lei Federal nº 13.709/2018
             </p>
           </div>
         </div>
@@ -103,9 +104,9 @@ export const PrivacyPolicy: React.FC = () => {
           </section>
 
           <section>
-            <h2 className="font-serif text-base font-bold text-[#D4AF37] mb-2">3. Uso de Inteligência Artificial (Google Gemini)</h2>
+            <h2 className="font-serif text-base font-bold text-[#D4AF37] mb-2">3. Processamento automático das consultas (Google)</h2>
             <p>
-              Esta plataforma é uma experiência digital de entretenimento e orientação espiritual baseada em inteligência artificial (Google Gemini via servidores seguros).
+              As respostas do portal são geradas de forma automática, por um serviço de processamento de linguagem do Google, em servidores seguros. Não há uma pessoa escrevendo as respostas.
               Apenas os dados de consulta necessários e os resultados do oráculo são enviados de forma minimizada, sem envio de senhas, telefones ou dados de pagamento.
             </p>
           </section>
@@ -211,8 +212,21 @@ export const PrivacyPolicy: React.FC = () => {
             </div>
           )}
 
+          <section id="cookies">
+            <h2 className="font-serif text-base font-bold text-[#D4AF37] mb-2">6. Cookies e armazenamento no aparelho</h2>
+            <ul className="list-disc pl-5 space-y-1">
+              <li><strong>Necessários (sempre ligados):</strong> mantêm a sua conta aberta (Google Firebase), guardam a sua escolha sobre cookies e quais recados de Seu Zé você já viu ou desligou, e deixam o aplicativo abrir mais rápido.</li>
+              <li><strong>Contagem de visitas (só se você aceitar):</strong> Google Analytics, para sabermos quantas pessoas visitam cada página. Sem o seu aceite, ele não é ligado.</li>
+              <li><strong>Pagamento:</strong> o Mercado Pago usa os próprios cookies na página dele.</li>
+            </ul>
+            <p className="mt-2">Não usamos cookies de propaganda.</p>
+            <button type="button" onClick={openCookieNotice} className="mt-3 rounded-lg border border-[#D4AF37]/40 bg-zinc-900 px-4 py-2 text-xs font-bold text-[#D4AF37] cursor-pointer">
+              Mudar minha escolha de cookies
+            </button>
+          </section>
+
           <section>
-            <h2 className="font-serif text-base font-bold text-[#D4AF37] mb-2">6. Canal de Privacidade e Proteção de Dados</h2>
+            <h2 className="font-serif text-base font-bold text-[#D4AF37] mb-2">7. Canal de Privacidade e Proteção de Dados</h2>
             <p className="text-gray-300 leading-relaxed mb-3">
               Para dúvidas, esclarecimentos ou solicitações relativas à privacidade e proteção de dados pessoais sob a LGPD (Lei nº 13.709/2018), entre em contato com nossa equipe pelo e-mail:{' '}
               <a href="mailto:brasilportalvip@gmail.com" className="text-[#D4AF37] underline">

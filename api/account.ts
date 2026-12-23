@@ -225,6 +225,20 @@ export default async function handler(req: Request, res: Response) {
       return res.status(200).json({ deleted: true });
     }
 
+    // Apaga conversas e leituras do histórico, só as da própria pessoa.
+    if (action === 'reading_delete' && req.method === 'POST') {
+      const ids = Array.isArray(req.body?.ids) ? [...new Set(req.body.ids.map(String))] as string[] : [];
+      if (ids.length === 0 || ids.length > 100 || ids.some((id) => !/^[a-zA-Z0-9_-]{1,128}$/.test(id))) {
+        return res.status(400).json({ error: 'Conversa inválida.' });
+      }
+      const limit = await checkRateLimit(`reading_delete_${user.uid}`, 30, 60_000);
+      if (!limit.allowed) return res.status(429).json({ error: 'Calma aí, muita coisa de uma vez. Espera um minutinho.' });
+      const docs = await Promise.all(ids.map((id) => firestore.collection('readings').doc(id).get()));
+      if (docs.some((d: any) => d.exists && d.data()?.uid !== user.uid)) return res.status(404).json({ error: 'Conversa não encontrada.' });
+      await Promise.all(ids.filter((_id, i) => docs[i].exists).map((id) => firestore.collection('readings').doc(id).delete()));
+      return res.status(200).json({ deleted: ids.length });
+    }
+
     if (action === 'delete_account' && req.method === 'POST') {
       const parseResult = DeleteAccountSchema.safeParse(req.body);
       if (!parseResult.success) {

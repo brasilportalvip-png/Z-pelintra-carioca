@@ -240,7 +240,7 @@ ${bookContext}
     }).catch(() => null);
 
     return res.status(502).json({
-      error: 'Não foi possível canalizar a interpretação neste instante devido a uma oscilação temporária na IA. Seus 5 créditos foram integralmente estornados. Por favor, tente novamente.',
+      error: 'A linha caiu bem na hora, pô. Teus 5 créditos já voltaram pra conta. Tenta de novo.',
       creditsRefunded: LOVE_COMPATIBILITY_COST,
       newCreditsBalance: refundRes?.newBalance ?? user.credits,
     });

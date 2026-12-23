@@ -140,7 +140,7 @@ export const LoveCompatibility: React.FC = () => {
           Compatibilidade Amorosa Sagrada
         </h2>
         <p className="text-xs md:text-sm text-gray-300 max-w-xl mx-auto mt-2">
-          Cruzamento profundo entre dois mapas natais, numerologia da alma, cabala hermética, astrologia e tiragem real de Tarot na mesa de Zé Pelintra Carioca.
+          Dois nomes, duas datas e a mesa do Zé: mapa natal, numerologia, cabala, astrologia e tarot cruzados pra ver se essa história tem samba.
         </p>
       </div>
 

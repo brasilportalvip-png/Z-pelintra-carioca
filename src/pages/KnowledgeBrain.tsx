@@ -143,6 +143,9 @@ function makeLocalId(): string {
   return `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
+/** O nome guardado no banco não muda; só o jeito de mostrar. */
+const areaLabel = (area: string) => area.replace(/^Simbolismo e/, 'Sinais e');
+
 export const KnowledgeBrain: React.FC = () => {
   const { authReady, user } = useApp();
   const [activeTab, setActiveTab] = useState<TabKey>('ingest');
@@ -308,7 +311,7 @@ export const KnowledgeBrain: React.FC = () => {
     setBannerInfo(`"${item.title}" adicionado à fila do lote.`);
   };
 
-  /** Lê um PDF no navegador e devolve as obras já com a ficha preenchida pela IA. */
+  /** Lê um PDF no navegador e devolve as obras já com a ficha preenchida sozinha. */
   const preparePdf = async (file: File): Promise<QueuedBookItem[]> => {
     setBannerInfo(`Abrindo ${file.name}...`);
     const { readPdf } = await import('../utils/pdfReader.js');
@@ -318,7 +321,7 @@ export const KnowledgeBrain: React.FC = () => {
       throw new Error('este PDF parece ser escaneado (só imagens). O site ainda não lê esse tipo. Use um PDF em que dê para selecionar o texto.');
     }
 
-    setBannerInfo('A IA está preenchendo título, autor e tradição...');
+    setBannerInfo('Preenchendo título, autor e tradição...');
     const res = await ragFetch('/api/rag?action=describe', {
       method: 'POST',
       body: JSON.stringify({
@@ -349,7 +352,7 @@ export const KnowledgeBrain: React.FC = () => {
       sourceKind: 'obra_integral' as const,
       epistemicDefault: 'expressao_autor' as const,
       content: p.content,
-      notes: `Lido do PDF ${file.name}.${ai ? ' Ficha preenchida pela IA.' : ' Ficha sem IA: confira.'}${missing}`.slice(0, 1000),
+      notes: `Lido do PDF ${file.name}.${ai ? ' Ficha preenchida sozinha.' : ' Ficha incompleta: confira.'}${missing}`.slice(0, 1000),
     }));
   };
 
@@ -365,7 +368,7 @@ export const KnowledgeBrain: React.FC = () => {
           const items = await preparePdf(file);
           const base = plain(items[0].title.split(' — ')[0]);
           if (catalog.some((b) => plain(b.title.split(' — ')[0]) === base)) doubts.push(`"${items[0].title.split(' — ')[0]}" parece já estar no Cérebro`);
-          if (items[0].notes.includes('sem IA')) doubts.push(`a IA não conseguiu preencher a ficha de "${file.name}"`);
+          if (items[0].notes.includes('Ficha incompleta')) doubts.push(`não consegui preencher a ficha de "${file.name}"`);
           ready.push(...items);
         } catch (err: any) {
           failures.push(`${file.name}: ${err?.message || 'não foi possível ler.'}`);
@@ -568,7 +571,7 @@ export const KnowledgeBrain: React.FC = () => {
         setEmbedProgress(data.message);
         if (data.done) break;
         if (data.wait) {
-          if (++pauses > 10) throw new Error('O Gemini atingiu o limite de uso. Tente de novo mais tarde: continua de onde parou.');
+          if (++pauses > 10) throw new Error('O leitor atingiu o limite de uso. Tente de novo mais tarde: continua de onde parou.');
           setEmbedProgress(`${data.message} Continuo sozinho em 1 minuto. Deixe a página aberta.`);
           await new Promise((r) => setTimeout(r, 65_000));
         } else {
@@ -861,7 +864,7 @@ export const KnowledgeBrain: React.FC = () => {
               <div>
                 <h2 className="font-serif text-lg font-bold text-[#F5D67A]">Enviar livro ou lote progressivo</h2>
                 <p className="text-xs text-gray-400">
-                  Escolha o PDF e pronto: o site lê o livro, a IA preenche a ficha e ele é guardado sozinho. Também aceita TXT, MD e JSON. Nada que já está no Cérebro é apagado.
+                  Escolha o PDF e pronto: o site lê o livro, preenche a ficha e guarda sozinho. Também aceita TXT, MD e JSON. Nada que já está no Cérebro é apagado.
                 </p>
               </div>
               <label className={`inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-xl border border-[#D4AF37]/70 bg-gradient-to-r from-red-800 to-red-600 px-5 py-3 text-sm font-bold text-white hover:brightness-110 ${readingPdf || ingesting ? 'pointer-events-none opacity-60' : ''}`}>
@@ -931,7 +934,7 @@ export const KnowledgeBrain: React.FC = () => {
                 >
                   {RELIGIOUS_AREAS.map((area) => (
                     <option key={area} value={area}>
-                      {area}
+                      {areaLabel(area)}
                     </option>
                   ))}
                 </select>
@@ -988,7 +991,7 @@ export const KnowledgeBrain: React.FC = () => {
                           : 'border-white/10 bg-black/40 text-gray-400 hover:border-white/25 hover:text-gray-200'
                       }`}
                     >
-                      {area}
+                      {areaLabel(area)}
                     </button>
                   );
                 })}
@@ -1068,7 +1071,7 @@ export const KnowledgeBrain: React.FC = () => {
                       <div className="min-w-0">
                         <p className="truncate font-semibold text-white">{item.title}</p>
                         <p className="mt-0.5 text-[11px] text-gray-400">
-                          {item.tradition} · {item.sourceKind} · {item.content.length.toLocaleString('pt-BR')} chars
+                          {areaLabel(item.tradition)} · {item.sourceKind} · {item.content.length.toLocaleString('pt-BR')} chars
                         </p>
                       </div>
                       <button
@@ -1100,7 +1103,7 @@ export const KnowledgeBrain: React.FC = () => {
                         </span>
                       </div>
                       <p className="mt-1 text-[11px] text-gray-400">
-                        {book.tradition} · {book.chunkCount} fragmentos · {book.chaptersCount} cap. · {book.pageCountDetected} pág.
+                        {areaLabel(book.tradition)} · {book.chunkCount} fragmentos · {book.chaptersCount} cap. · {book.pageCountDetected} pág.
                       </p>
                       {book.duplicateOf && (
                         <p className="mt-1 text-[11px] text-amber-300">Duplicata exata detectada (ref.: {book.duplicateOf}).</p>
@@ -1147,7 +1150,7 @@ export const KnowledgeBrain: React.FC = () => {
               <option value="ALL">Todas as 17 áreas ({catalog.length})</option>
               {RELIGIOUS_AREAS.map((area) => (
                 <option key={area} value={area}>
-                  {area}
+                  {areaLabel(area)}
                 </option>
               ))}
             </select>
@@ -1190,7 +1193,7 @@ export const KnowledgeBrain: React.FC = () => {
                       </div>
 
                       <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-gray-300">
-                        <span className="text-[#F5D67A]">{book.tradition}</span>
+                        <span className="text-[#F5D67A]">{areaLabel(book.tradition)}</span>
                         <span>{book.chunkCount} fragmentos</span>
                         <span>{book.totalWords.toLocaleString('pt-BR')} palavras</span>
                         <span>{book.chaptersCount} cap.</span>
@@ -1265,7 +1268,7 @@ export const KnowledgeBrain: React.FC = () => {
                   <div>
                     <h3 className="font-serif text-lg font-bold text-[#F5D67A]">{selectedBook.title}</h3>
                     <p className="mt-1 text-xs text-gray-300">
-                      {selectedBook.author} · {selectedBook.tradition} · {EPISTEMIC_LABELS[selectedBook.epistemicDefault]}
+                      {selectedBook.author} · {areaLabel(selectedBook.tradition)} · {EPISTEMIC_LABELS[selectedBook.epistemicDefault]}
                     </p>
                     <p className="mt-1 font-mono text-[11px] text-gray-500">ID: {selectedBook.bookId} · SHA-256: {selectedBook.sha256.slice(0, 16)}…</p>
 
@@ -1377,7 +1380,7 @@ export const KnowledgeBrain: React.FC = () => {
                           : 'border-white/10 bg-black/40 text-gray-400 hover:border-white/25 hover:text-gray-200'
                       }`}
                     >
-                      {area}
+                      {areaLabel(area)}
                     </button>
                   );
                 })}
@@ -1392,7 +1395,7 @@ export const KnowledgeBrain: React.FC = () => {
                 className="h-4 w-4 accent-[#D4AF37]"
               />
               <Sparkles className="h-3.5 w-3.5 text-[#F5D67A]" />
-              <span>Solicitar síntese com IA Gemini baseada exclusivamente nas passagens recuperadas (se GEMINI_API_KEY estiver configurada)</span>
+              <span>Pedir um resumo feito só com as passagens encontradas</span>
             </label>
           </form>
 
@@ -1420,7 +1423,7 @@ export const KnowledgeBrain: React.FC = () => {
 
               {queryResult.epistemicBreakdown.inferenciaIa && (
                 <div className="rounded-2xl border border-[#D4AF37]/50 bg-[#12080a] p-5">
-                  <p className="text-[11px] font-bold text-[#F5D67A]">5. Inferência produzida pela IA (ancorada nas fontes abaixo)</p>
+                  <p className="text-[11px] font-bold text-[#F5D67A]">5. Resumo automático (feito das fontes abaixo)</p>
                   <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-gray-200">
                     {queryResult.epistemicBreakdown.inferenciaIa}
                   </p>
@@ -1460,7 +1463,7 @@ export const KnowledgeBrain: React.FC = () => {
                     </div>
                     <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-gray-200">{hit.excerpt}</p>
                     <p className="mt-2 text-[11px] text-gray-400">
-                      Tradição: <span className="text-gray-200">{hit.tradition}</span> · Fonte: {hit.sourceKind} · Termos: {hit.matchedTerms.join(', ')}
+                      Tradição: <span className="text-gray-200">{areaLabel(hit.tradition)}</span> · Fonte: {hit.sourceKind} · Termos: {hit.matchedTerms.join(', ')}
                     </p>
                   </div>
                 ))}

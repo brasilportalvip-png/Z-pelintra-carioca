@@ -8,7 +8,7 @@ import { Coins, LogOut, ShieldAlert, Gift } from 'lucide-react';
 
 export const Header: React.FC = () => {
   const { user, logout } = useApp();
-  const { openAgradoModal } = useZePresence();
+  const { openAgradoModal, agradoCall } = useZePresence();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -137,7 +137,8 @@ export const Header: React.FC = () => {
               className="flex min-h-[38px] items-center gap-1.5 rounded-lg bg-gradient-to-r from-red-800 to-red-700 px-3.5 py-1.5 text-xs font-bold text-white transition-all hover:brightness-110 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Gift className="h-3.5 w-3.5 text-[#F5D67A]" />
-              <span>Agrado</span>
+              <span className="sm:hidden">Agrado</span>
+              <span className="hidden sm:inline">{agradoCall}</span>
             </button>
           )}
         </div>

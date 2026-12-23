@@ -29,6 +29,10 @@ import {
 } from '../serverlib/services/spiritualProfileService.js';
 import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPersona.js';
 import { getBookContext, oracleBookQuestions } from '../serverlib/services/bookContextService.js';
+import { falangeContext, mentionedFalange } from '../serverlib/services/falangeService.js';
+import { findFalange } from '../src/data/falange.js';
+import { siteGuideText, siteHelp } from '../src/data/siteGuide.js';
+import { houseBooks } from '../serverlib/services/ragCloud.js';
 import { CRISIS_REPLY, isCrisisMessage } from '../serverlib/services/careService.js';
 
 export type ChatMessageType = 'CONVERSATION' | 'SUPPORT' | 'ORACLE_QUESTION' | 'ORACLE_FOLLOWUP';
@@ -36,6 +40,9 @@ export type ChatMessageType = 'CONVERSATION' | 'SUPPORT' | 'ORACLE_QUESTION' | '
 export function classifyChatMessageType(message: string, historyLength: number = 0): ChatMessageType {
   const norm = message.toLowerCase().trim();
   const unaccented = norm.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+  // Dúvida sobre o próprio site: tem resposta pronta e não cobra.
+  if (siteHelp(message)) return 'SUPPORT';
 
   // Support / Account / Pricing questions
   if (
@@ -113,7 +120,7 @@ export default async function handler(req: Request, res: Response) {
     });
   }
 
-  const { message, history, pomboGiraName, idempotencyKey } = parseResult.data;
+  const { message, history, pomboGiraName, idempotencyKey, conversationId } = parseResult.data;
 
   // Antes de tudo: sofrimento grave não vira consulta, nem cobrança.
   if (isCrisisMessage(message)) {
@@ -127,6 +134,8 @@ export default async function handler(req: Request, res: Response) {
   }
 
   const activeName = pomboGiraName || 'Zé Pelintra Carioca das Almas';
+  // Página Falange: quem dá o conselho é a entidade escolhida, sem jogo nenhum.
+  const speaker = findFalange(activeName);
 
   // 1. Classify Message Type: CONVERSATION, SUPPORT, ORACLE_QUESTION, ORACLE_FOLLOWUP
   const messageType = classifyChatMessageType(message, history?.length || 0);
@@ -202,9 +211,17 @@ if (opCheck.status === 'processing') {
   if (requiredCredits === 0) {
     let supportText = '';
     if (messageType === 'SUPPORT') {
-      supportText = `Salve, ${user.fullName || 'parceiro(a)'}. O portal Zé Pelintra Carioca é um espaço de entretenimento e orientação espiritual. Oferecemos consultas ao Tarot, Baralho Cigano, Baralho Tradicional, Búzios, Moedas, Dados, Odù Ifá, Numerologia, Cabala e Astrologia — cada consulta paga custa exatamente 5 créditos (pacotes a partir de R$ 50 / 30 créditos na aba "Créditos"). Agrados via LivePix (https://livepix.gg/portalvipbrasil) são 100% voluntários e nunca bloqueiam o uso do app. Na aba "Oráculos" você também encontra: Ifá dos 256 Odùs, Búzios Completo, 22 Letras da Cabala, 72 Anjos, 72 Daimons e Lua e Céu de Agora, por 5 créditos cada.`;
+      const first = String(user.fullName || '').trim().split(/\s+/)[0] || 'meu camarada';
+      supportText = siteHelp(message) || `Fala, ${first}! Cada consulta custa **5 créditos**, e tirar dúvida é de graça. Os planos: Prata **R$ 50** (30 créditos), Ouro **R$ 100** (65) e Diamante **R$ 150** (110), pelo Mercado Pago, na tela **Créditos**.\n\nAqui no chat tu pergunta o que quiser. Na tela **Oráculos** tem Tarot, Baralho Cigano, Baralho Tradicional, Búzios, Búzios Completo, Moedas, Dados, Odù Ifá, Ifá dos 256 Odùs, Numerologia, Cabala, 22 Letras da Cabala, 72 Anjos, 72 Daimons, Astrologia e Lua e Céu de Agora.\n\nAgrado pelo LivePix é só pra quem quer: nunca trava nada. Ficou alguma dúvida? Escreve pra **brasilportalvip@gmail.com**.`;
     } else {
-      supportText = `Salve, ${user.fullName || 'parceiro(a) de caminhada'}. ${temporal.greeting}! Puxa a cadeira e fica à vontade. Quando quiser abrir uma reflexão ou consultar os oráculos comigo, manda tua pergunta com clareza (cada consulta oracular utiliza 5 créditos).`;
+      const first = String(user.fullName || '').trim().split(/\s+/)[0] || 'meu camarada';
+      const hello = [
+        `Coé, ${first}! ${temporal.greeting}. Puxa a cadeira, fica à vontade e manda o que tá pegando.`,
+        `Salve, ${first}! ${temporal.greeting}. Chegou na hora boa: a mesa tá posta e o papo é reto. Qual é a boa?`,
+        `Fala, ${first}! ${temporal.greeting}, meu camarada. Tô aqui de chapéu na mão pra te ouvir. Conta aí.`,
+        `E aí, ${first}, beleza? ${temporal.greeting}! Senta aí e desembucha, que aqui não tem caô.`,
+      ];
+      supportText = `${hello[message.length % hello.length]} (Bater na porta é de graça; cada consulta usa 5 créditos.)`;
     }
 
     return res.status(200).json({
@@ -244,10 +261,12 @@ if (opCheck.status === 'processing') {
 try {
   // 5. Oracle Execution: REAL DRAW BEFORE GEMINI (GEMINI NEVER INVENTS CARDS)
   // Joga o que a pessoa pediu. Se ela citou um odù pelo nome, não sorteia outro: explica aquele.
-  const askedOdu = messageType === 'ORACLE_QUESTION' ? namedOdu(message) : undefined;
-  const draw: ChatDraw | undefined = messageType === 'ORACLE_QUESTION' && !askedOdu ? drawForChat(message, natalData, userTimezone) : undefined;
+  const askedOdu = messageType === 'ORACLE_QUESTION' && !speaker ? namedOdu(message) : undefined;
+  const draw: ChatDraw | undefined = messageType === 'ORACLE_QUESTION' && !askedOdu && !speaker ? drawForChat(message, natalData, userTimezone) : undefined;
   const rawOracleResult: any = draw?.raw;
-  const drawRule = draw
+  const drawRule = speaker
+    ? `Quem dá este conselho é ${speaker.name}. Nenhum jogo foi feito: não diga que saiu carta, odù ou búzio. Fale de si só com o que está na ficha do livro, abaixo. Não invente história, reino, falange, ponto nem oferenda; o que a ficha não trouxer, não afirme. O conselho é para a vida da pessoa, no jeito desta entidade.`
+    : draw
     ? `O sistema realizou um sorteio ou cálculo digital REAL para esta pergunta (${draw.type}). Interprete EXATAMENTE o que saiu, abaixo. Não invente cartas, odùs ou resultados diferentes.\n${METHOD_NOTES[draw.type] || ''}`
     : askedOdu
       ? `A pessoa perguntou sobre o odù ${askedOdu.name}. Nenhum jogo foi feito: não diga que este odù saiu para ela. Responda sobre ele como o livro ensina.`
@@ -261,10 +280,11 @@ try {
   });
 
   // Livros do Cérebro: a pergunta e a carta que saiu.
-  const bookContext = await getBookContext(
+  const entityContext = await falangeContext(speaker || mentionedFalange(message), correlationId);
+  const bookContext = speaker && entityContext ? '' : await getBookContext(
     draw?.raw.ifa || draw?.raw.buzios || askedOdu
       ? oracleBookQuestions(askedOdu ? askedOdu.raw : rawOracleResult, message)
-      : [{ query: message, take: 5 }, ...oracleBookQuestions(rawOracleResult || {}, '')],
+      : [{ query: speaker ? `${speaker.name} Exu Pombagira ponto oferenda` : message, take: 5 }, ...oracleBookQuestions(rawOracleResult || {}, '')],
     correlationId
   );
 
@@ -277,7 +297,7 @@ Saudação apropriada ao horário: "${temporal.greeting}".
 Desenvolva a resposta com naturalidade e profundidade (entre 700 e 2.800 caracteres), em português brasileiro natural, sem cortar no meio.
 ${repetition.isRepeatedQuestion ? `Nota de repetição: ${repetition.adviceGuidance}` : ''}
 
-${spiritualContext.systemContext}${buildRecentConversation(history)}${bookContext}
+${speaker ? '' : `${siteGuideText({ credits: debitResult.newBalance, books: await houseBooks() })}\n\n`}${spiritualContext.systemContext}${buildRecentConversation(history)}${entityContext}${bookContext}
 `.trim();
 
   
@@ -305,11 +325,12 @@ ${spiritualContext.systemContext}${buildRecentConversation(history)}${bookContex
       readingId: chatReadingId,
       uid: user.uid,
       oracleType: draw?.type || (askedOdu ? 'odu' : 'tarot'),
-      spreadType: messageType === 'ORACLE_FOLLOWUP' ? 'chat_followup' : askedOdu ? 'chat_odu' : draw?.type === 'tarot' ? 'uma_carta' : 'chat',
+      spreadType: speaker ? 'conselho_entidade' : messageType === 'ORACLE_FOLLOWUP' ? 'chat_followup' : askedOdu ? 'chat_odu' : draw?.type === 'tarot' ? 'uma_carta' : 'chat',
+      ...(conversationId && { conversationId }),
       question: message,
       intent,
       natalSnapshot: natalData,
-      rawResult: rawOracleResult || { followup: true, prompt: message },
+      rawResult: speaker ? { entity: speaker.name } : rawOracleResult || { followup: true, prompt: message },
       interpretationHtml: geminiResult.text,
       practicalAdvice: 'Siga com firmeza e mantenha seu coração sereno.',
       modelUsed: geminiResult.modelUsed,

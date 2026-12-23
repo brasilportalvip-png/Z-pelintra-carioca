@@ -7,6 +7,9 @@ import { MobileBottomNav } from './components/MobileBottomNav.js';
 import { ErrorBoundary } from './components/ErrorBoundary.js';
 import { SpecialOrderReturn } from './components/SpecialTarotPlan.js';
 import { ZePresenceProvider } from './components/ZeInteractivePresence.js';
+import { CookieNotice } from './components/CookieNotice.js';
+import { PageHead } from './components/PageHead.js';
+import { openCookieNotice } from './utils/consent.js';
 import { OfflineIndicator } from './components/OfflineIndicator.js';
 import { LIVEPIX_URL } from './data/zePelintra.js';
 
@@ -60,11 +63,16 @@ function AppContent() {
 
   // Cada página abre do começo, não na altura em que a anterior estava.
   useEffect(() => {
+    if (location.hash) {
+      const id = window.setTimeout(() => document.getElementById(location.hash.slice(1))?.scrollIntoView(), 80);
+      return () => window.clearTimeout(id);
+    }
     window.scrollTo({ top: 0, behavior: 'instant' });
-  }, [location.pathname]);
+  }, [location.pathname, location.hash]);
 
   return (
     <div className="relative min-h-screen font-sans antialiased text-white selection:bg-red-800 selection:text-white flex flex-col justify-between overflow-x-hidden">
+      <PageHead />
       <BackgroundEffects />
 
       {!isChat && <Header />}
@@ -169,6 +177,7 @@ function AppContent() {
       <MobileBottomNav />
       <SpecialOrderReturn />
       <OfflineIndicator />
+      <CookieNotice />
 
       {!isChat && (
         <footer className="relative z-20 border-t border-red-950/70 bg-[#080405]/95 py-8 px-4 text-center text-xs text-gray-400">
@@ -178,7 +187,7 @@ function AppContent() {
                 Zé Pelintra Carioca — Portal das Almas
               </span>
               <p className="text-[11px] text-gray-400 mt-1 max-w-md">
-                Orientação espiritual direta, respeito a todas as crenças e livre-arbítrio.
+                Papo reto, respeito a todas as crenças e cada um dono do seu caminho.
               </p>
             </div>
 
@@ -187,8 +196,10 @@ function AppContent() {
               <a href={LIVEPIX_URL} target="_blank" rel="noopener noreferrer" className="text-[#F5D67A] hover:underline">
                 Agrados (LivePix)
               </a>
+              <a href="/guia" className="hover:text-[#F5D67A] transition-colors">Guias</a>
               <Link to="/privacidade" className="hover:text-[#F5D67A] transition-colors">Privacidade (LGPD)</Link>
               <Link to="/termos" className="hover:text-[#F5D67A] transition-colors">Termos de Uso</Link>
+              <button type="button" onClick={openCookieNotice} className="hover:text-[#F5D67A] transition-colors cursor-pointer">Cookies</button>
               <a href="/excluir-conta" className="hover:text-[#F5D67A] transition-colors">Excluir conta</a>
               <a href="mailto:brasilportalvip@gmail.com" className="hover:text-[#F5D67A] transition-colors">Suporte</a>
             </div>

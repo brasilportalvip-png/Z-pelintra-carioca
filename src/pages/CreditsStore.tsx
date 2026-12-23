@@ -160,7 +160,7 @@ export const CreditsStore: React.FC = () => {
         </h2>
 
         <p className="mx-auto mt-2 max-w-xl text-xs text-gray-300 md:text-sm">
-          Escolhe teu plano e paga no Mercado Pago, no Pix ou cartão, sem estresse.
+          Escolha o seu plano e pague pelo Mercado Pago, no Pix ou cartão.
           Cada pergunta ou consulta usa 5 créditos.
         </p>
 
@@ -273,7 +273,7 @@ export const CreditsStore: React.FC = () => {
             Quer agradar Seu Zé por fora?
           </h3>
           <p className="mt-1 text-xs leading-relaxed text-gray-300">
-            Whisky, cerveja gelada, charuto de chocolate, calabresa acebolada, vela… Só se tu quiser, pelo LivePix oficial.
+            Whisky, cerveja gelada, charuto de chocolate, calabresa acebolada, velas: um gesto voluntário, pelo LivePix oficial.
           </p>
         </div>
         <a

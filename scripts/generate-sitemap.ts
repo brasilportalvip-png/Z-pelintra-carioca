@@ -108,7 +108,7 @@ export function indiceHtml(): string {
     titulo: 'Guias de tarot, búzios, Ifá, umbanda e numerologia | Zé Pelintra Carioca',
     descricao: 'Guias simples sobre Zé Pelintra, tarot, búzios, baralho cigano, os 256 odùs, anjo da guarda, fases da lua, Exus e Pombagiras.',
     corpo: `<h1>Guias da casa</h1>
-<p class="chamada">Quer entender antes de jogar? Senta aí que o Zé explica, sem enrolação.</p>
+<p class="chamada">Para entender antes de consultar, em linguagem clara.</p>
 <ul class="cartoes">${GUIAS.map((g) => `<li><a href="/guia/${g.slug}"><strong>${esc(g.h1)}</strong><span>${esc(g.descricao)}</span></a></li>`).join('\n')}</ul>`,
     dados: [trail([['Início', `${SITE_URL}/`], ['Guias', url]])],
   });

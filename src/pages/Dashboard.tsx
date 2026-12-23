@@ -26,11 +26,11 @@ export const Dashboard: React.FC = () => {
 
   const shortcuts = [
     { to: '/readings', title: 'Oráculos', desc: 'Tarot, Búzios, Odù, Numerologia e Cabala', icon: Compass },
-    { to: '/compatibility', title: 'Sintonia Amorosa', desc: 'Bota os dois nomes na mesa e vê no que dá', icon: Heart },
+    { to: '/compatibility', title: 'Sintonia Amorosa', desc: 'Os dois nomes na mesa, com clareza', icon: Heart },
     { to: '/pombagiras', title: 'Falange & Guardiões', desc: 'Malandros, Zé Pelintra e Pombagiras', icon: Users },
-    { to: '/diary', title: 'Diário Espiritual', desc: 'Anota sonho, sinal e o que te cutucou hoje', icon: BookOpen },
-    { to: '/library', title: 'Biblioteca', desc: 'Vela, erva, banho e fundamento, tudo explicadinho', icon: Library },
-    { to: '/readings?historico=1', title: 'Minhas consultas', desc: 'Relê o que já saiu, de graça', icon: History },
+    { to: '/diary', title: 'Diário Espiritual', desc: 'Anote sonhos, sinais e pensamentos', icon: BookOpen },
+    { to: '/library', title: 'Biblioteca', desc: 'Velas, ervas, banhos e fundamentos', icon: Library },
+    { to: '/readings?historico=1', title: 'Minhas consultas', desc: 'Releia o que já saiu, sem custo', icon: History },
     { to: '/credits', title: 'Créditos & Planos', desc: 'Recarga pelo Mercado Pago, no Pix ou cartão', icon: Coins },
   ];
 
@@ -57,10 +57,10 @@ export const Dashboard: React.FC = () => {
             Salve a Malandragem · Mesa aberta
           </p>
           <h1 className="mt-1 font-serif text-3xl font-bold text-white md:text-4xl">
-            Coé, {user.fullName}!
+            Salve, {user.fullName}!
           </h1>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-gray-300">
-            Chega junto que aqui não tem caô. Manda a pergunta no chat ou escolhe um oráculo da casa. Cada consulta usa 5 créditos.
+            Fique à vontade. Faça a sua pergunta no chat ou escolha um oráculo da casa. Cada consulta usa 5 créditos.
           </p>
 
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3 md:justify-start">

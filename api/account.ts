@@ -232,7 +232,7 @@ export default async function handler(req: Request, res: Response) {
         return res.status(400).json({ error: 'Conversa inválida.' });
       }
       const limit = await checkRateLimit(`reading_delete_${user.uid}`, 30, 60_000);
-      if (!limit.allowed) return res.status(429).json({ error: 'Calma aí, muita coisa de uma vez. Espera um minutinho.' });
+      if (!limit.allowed) return res.status(429).json({ error: 'Muitos pedidos de uma vez. Aguarde um minuto.' });
       const docs = await Promise.all(ids.map((id) => firestore.collection('readings').doc(id).get()));
       if (docs.some((d: any) => d.exists && d.data()?.uid !== user.uid)) return res.status(404).json({ error: 'Conversa não encontrada.' });
       await Promise.all(ids.filter((_id, i) => docs[i].exists).map((id) => firestore.collection('readings').doc(id).delete()));

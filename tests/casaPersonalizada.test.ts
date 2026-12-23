@@ -41,7 +41,7 @@ describe('Pop-ups de Seu Zé', () => {
 
   it('chama a pessoa pelo primeiro nome', () => {
     expect(personalize('Coé, {nome}!', 'ANA SOUZA')).toBe('Coé, Ana!');
-    expect(personalize('Coé, {nome}!', '')).toBe('Coé, meu camarada!');
+    expect(personalize('Coé, {nome}!', '')).toBe('Coé, boa companhia!');
     expect(new Set(AGRADO_CALLS).size).toBe(AGRADO_CALLS.length);
   });
 });
@@ -94,6 +94,8 @@ describe('Sotaque na medida', () => {
     expect(p).toContain('Trate a pessoa por "você"');
     expect(p).not.toMatch(/três a seis/);
     for (const texto of [ler('api/chat.ts'), ler('src/pages/Chat.tsx'), ler('src/data/siteGuide.ts')]) expect(texto).not.toMatch(/[Mm]ermão|Coé|tá ligado|bolado/);
+    expect(p).toContain('sensato, educado, respeitoso');
+    for (const r of ZE_POPUPS) expect(`${r.kicker} ${r.title} ${r.quote} ${r.cta}`).not.toMatch(/(^|\s)(tu|teu|tua|pra|pro|tá|pô|coé|caô|bora|mermão)(?=[\s,.!?]|$)/i);
   });
 });
 

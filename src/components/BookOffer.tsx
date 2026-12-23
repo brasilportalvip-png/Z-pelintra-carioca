@@ -54,13 +54,13 @@ export const BookOffer: React.FC = () => {
         </div>
 
         <div>
-          <p className="text-sm font-semibold text-[#F5D67A]">O livro que tá por trás de toda consulta desta casa</p>
+          <p className="text-sm font-semibold text-[#F5D67A]">O livro que serve de base às consultas desta casa</p>
           <h2 id="livro_titulo" className="mt-2 font-serif text-3xl font-extrabold leading-tight text-white sm:text-4xl lg:text-5xl" style={{ textWrap: 'balance' } as React.CSSProperties}>
             Uma biblioteca inteira de axé num livro só
           </h2>
           <p className="mt-4 text-base leading-relaxed text-gray-200">
-            Se liga: o que muito filho de santo leva a vida catando em caderno velho, conversa de mais velho e livro esgotado
-            tá aqui, organizado, em português e na palma da tua mão. São <strong className="text-white">{LIVRO.pages} páginas</strong> que
+            O que muita gente de santo passa a vida juntando em cadernos antigos, conversas com os mais velhos e livros esgotados
+            está aqui, organizado, em português e na palma da sua mão. São <strong className="text-white">{LIVRO.pages} páginas</strong> que
             vão do Ifá à Jurema, de Exu a São Cipriano, dos búzios ao tarot.
           </p>
 
@@ -76,7 +76,7 @@ export const BookOffer: React.FC = () => {
           <div className="mt-7 flex flex-col gap-4 sm:flex-row sm:items-center">
             <BuyLink id="btn_comprar_livro" />
             <p className="text-sm leading-snug text-gray-200">
-              Sai por <strong className="text-white">menos de 10 centavos a página</strong>.<br />Pagamento único, o livro é teu.
+              Sai por <strong className="text-white">menos de 10 centavos a página</strong>.<br />Pagamento único, o livro é seu.
             </p>
           </div>
         </div>
@@ -94,29 +94,29 @@ export const BookOffer: React.FC = () => {
 
       <div className="mt-12 grid gap-8 lg:grid-cols-2 lg:gap-12">
         <div>
-          <h3 className="font-serif text-2xl font-bold text-white">É pra tu, se…</h3>
+          <h3 className="font-serif text-2xl font-bold text-white">Este livro é para você que…</h3>
           <ul className="mt-4 space-y-3 text-sm leading-relaxed text-gray-200">
             {[
-              'Tu joga búzios, tarot ou baralho e quer responder com fundamento, não com achismo.',
-              'Tu é de terreiro e quer estudar em casa, no teu tempo, sem depender de pedaço solto da internet.',
-              'Tu tá chegando agora e quer entender a religião pela raiz, sem medo e sem preconceito.',
-              'Tu trabalha com atendimento ou conteúdo e precisa de uma base digital de verdade: o texto é pesquisável, dividido em partes e capítulos.',
+              'Joga búzios, tarot ou baralho e quer responder com fundamento, não com achismo.',
+              'É de terreiro e quer estudar em casa, no seu tempo, sem depender de recortes da internet.',
+              'Está chegando agora e quer entender a religião pela raiz, sem medo e sem preconceito.',
+              'Trabalha com atendimento ou conteúdo e precisa de uma base digital de verdade: o texto é pesquisável, dividido em partes e capítulos.',
             ].map((t) => (
               <li key={t} className="flex gap-3"><Check className="mt-0.5 h-5 w-5 shrink-0 text-[#D4AF37]" /><span>{t}</span></li>
             ))}
           </ul>
           <blockquote className="mt-6 font-serif text-lg italic leading-relaxed text-[#F5D67A]">
-            “Quem sabe, sabe. Quem não sabe procura no livro, parceiro. E esse aí eu assino embaixo.”
+            “Homem sábio não é o que sabe tudo. É o que sabe onde procurar.”
           </blockquote>
         </div>
 
         <div>
-          <h3 className="font-serif text-2xl font-bold text-white">Como comprar, mole, mole</h3>
+          <h3 className="font-serif text-2xl font-bold text-white">Como comprar</h3>
           <ol className="mt-4 space-y-4 text-sm leading-relaxed text-gray-200">
             {[
-              ['Paga no LivePix', `Toca no botão, põe o valor de R$\u00a0${LIVRO.price},00 e escreve LIVRO na mensagem.`],
-              ['Manda o comprovante', 'Pelo Suporte ou por e-mail, com teu nome e o e-mail onde quer receber.'],
-              ['Recebe o PDF', 'Pagamento conferido, o livro chega no teu e-mail. Lê no celular, no tablet ou no computador.'],
+              ['Pague no LivePix', `Toque no botão, informe o valor de R$\u00a0${LIVRO.price},00 e escreva LIVRO na mensagem.`],
+              ['Envie o comprovante', 'Pelo Suporte ou por e-mail, com o seu nome e o e-mail onde quer receber.'],
+              ['Receba o PDF', 'Com o pagamento conferido, o livro chega no seu e-mail. Leia no celular, no tablet ou no computador.'],
             ].map(([t, d], i) => (
               <li key={t} className="flex gap-3">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#D4AF37] font-bold text-black">{i + 1}</span>
@@ -135,7 +135,7 @@ export const BookOffer: React.FC = () => {
               <Mail className="h-4 w-4" /> Já paguei: enviar comprovante
             </button>
           </div>
-          {hint && <p role="status" className="mt-3 text-sm text-gray-200">Se o e-mail não abriu, toca em <strong>Suporte</strong>, lá no rodapé.</p>}
+          {hint && <p role="status" className="mt-3 text-sm text-gray-200">Se o e-mail não abriu, toque em <strong>Suporte</strong>, no rodapé.</p>}
           <p className="mt-4 text-xs leading-relaxed text-gray-400">
             Produto digital em PDF, sem versão impressa. A compra do livro não dá créditos no site. Conteúdo de estudo e tradição: não promete resultado e não substitui cuidado médico, psicológico ou jurídico.
           </p>

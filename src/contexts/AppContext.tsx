@@ -407,7 +407,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteHistoryItems = async (ids: string[]) => {
     const res = await apiFetch('/api/account?action=reading_delete', { method: 'POST', body: JSON.stringify({ ids }) });
     const result = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(result.error || 'Não deu pra apagar agora. Tenta de novo.');
+    if (!res.ok) throw new Error(result.error || 'Não foi possível apagar agora. Tente de novo.');
     setHistory((prev) => prev.filter((h) => !ids.includes(h.id)));
   };
 

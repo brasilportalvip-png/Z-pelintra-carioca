@@ -240,7 +240,7 @@ ${bookContext}
     }).catch(() => null);
 
     return res.status(502).json({
-      error: 'A linha caiu bem na hora, pô. Teus 5 créditos já voltaram pra conta. Tenta de novo.',
+      error: 'A conexão caiu no meio da consulta. Seus 5 créditos já voltaram para a conta. Tente de novo.',
       creditsRefunded: LOVE_COMPATIBILITY_COST,
       newCreditsBalance: refundRes?.newBalance ?? user.credits,
     });

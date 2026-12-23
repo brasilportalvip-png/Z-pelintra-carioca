@@ -40,7 +40,7 @@ export const ZE_HERO_MOODS: ZeEmotionScene[] = [
     title: 'Salve a Boa Conversa',
     subtitle: 'Boas-vindas da Lapa',
     quote:
-      'Coé, chega mais! Puxa a cadeira que aqui o papo é reto e na moral. Me conta: o que tá tirando teu sono?',
+      'Seja bem-vindo. Puxe a cadeira, que aqui a conversa é franca e respeitosa. O que está tirando o seu sono?',
     ctaLabel: 'Conversar no chat',
     ctaAction: 'chat',
     image: zeSorrindoImg,
@@ -50,7 +50,7 @@ export const ZE_HERO_MOODS: ZeEmotionScene[] = [
     title: 'Tradição e Respeito',
     subtitle: 'Cultura carioca da Lapa',
     quote:
-      'Samba, beca alinhada e respeito na palavra: malandro raiz é isso aí. E se tu quiser deixar um agrado, a mesa tá aberta, sem obrigação.',
+      'Samba, terno alinhado e respeito na palavra: assim é o malandro de verdade. Se quiser deixar um agrado, a mesa está aberta.',
     ctaLabel: 'Ver os agrados',
     ctaAction: 'livepix',
     image: zeBrindeImg,
@@ -60,7 +60,7 @@ export const ZE_HERO_MOODS: ZeEmotionScene[] = [
     title: 'Olho Vivo na Verdade',
     subtitle: 'Reflexão sem bajulação',
     quote:
-      'Ô minha filha, ô parceiro: tu quer a verdade ou quer ouvir caô bonito? Porque são duas coisas bem diferentes, tá ligado?',
+      'Me diga uma coisa: você quer a verdade ou uma resposta que agrade ao seu coração? São duas coisas bem diferentes.',
     ctaLabel: 'Abrir o jogo',
     ctaAction: 'chat',
     image: zePensativoImg,
@@ -70,7 +70,7 @@ export const ZE_HERO_MOODS: ZeEmotionScene[] = [
     title: 'Clareza nas Escolhas',
     subtitle: 'Baralho, búzios e caminhos',
     quote:
-      'Sorte ajuda, mermão, mas palavra firme e pé no chão é que seguram a onda. Bora ver o que tem na mesa pra tu.',
+      'Sorte ajuda, mas é a palavra firme e o pé no chão que sustentam a caminhada. Vamos ver o que a mesa tem para você.',
     ctaLabel: 'Consultar oráculos',
     ctaAction: 'chat',
     image: zeProsperoImg,
@@ -89,14 +89,14 @@ export const ZE_AGRADOS_LIST: ZeAgradoOption[] = [
   {
     id: 'cafe_amendoim',
     name: 'Amendoim e petisco de boteco',
-    description: 'Tira-gosto de botequim, pra prosa render até o sol raiar.',
+    description: 'Tira-gosto de botequim, para a conversa render.',
     suggestedValue: 'R$ 15',
     category: 'Petisco',
   },
   {
     id: 'charuto_chocolate',
     name: 'Charuto de chocolate',
-    description: 'Não faz fumaça e adoça a boca. O Zé se amarra.',
+    description: 'Não faz fumaça e adoça a boca. Um dos preferidos de Seu Zé.',
     suggestedValue: 'R$ 25',
     category: 'Tradição',
   },
@@ -110,21 +110,21 @@ export const ZE_AGRADOS_LIST: ZeAgradoOption[] = [
   {
     id: 'brinde_lapa',
     name: 'Brinde da Lapa',
-    description: 'Uma rodada no balcão, com samba no fundo e copo pra cima.',
+    description: 'Uma rodada no balcão, com samba ao fundo.',
     suggestedValue: 'R$ 50',
     category: 'Cultura',
   },
   {
     id: 'velas_cores',
     name: 'Velas tradicionais (7, 17 ou 21 dias)',
-    description: 'Vermelha, preta e branca: as cores da mesa do Zé.',
+    description: 'Vermelha, preta e branca: as cores da mesa de Seu Zé.',
     suggestedValue: 'R$ 70',
     category: 'Firmeza',
   },
   {
     id: 'apoio_livre',
     name: 'Apoio voluntário de valor livre',
-    description: 'Tu escolhe quanto. Dois ou vinte, o Zé agradece igual.',
+    description: 'Você escolhe o valor. Seu Zé agradece da mesma forma.',
     suggestedValue: 'Livre',
     category: 'Cultura',
   },

@@ -1,6 +1,7 @@
 /** Busca nos livros o que ajuda a interpretar uma pergunta ou um jogo, sem nunca atrasar ou derrubar a consulta. */
 import type { OracleRawResult } from '../../src/types/spiritual.js';
 import type { RagSearchHit } from '../../src/types/rag.js';
+import { ifaOdu, IFA_ODUS } from '../../src/oraculos/ifaEngine.js';
 import { logger } from './logger.js';
 import { cloudAround, cloudQuery, isCloudBrain } from './ragCloud.js';
 import { deepQuery, loadBookChunks, loadCatalog, normalizeText } from './ragService.js';
@@ -20,6 +21,8 @@ export interface BookQuestion {
   wholeChapter?: boolean;
   /** Lê a seção inteira cujo título começa assim (ex.: "13 —"), dentro do capítulo certo. */
   wholeSection?: { chapter: RegExp; start: RegExp };
+  /** Pergunta livre num jogo de odù: não traz o capítulo de outro odù. */
+  onlyOdus?: string[];
 }
 
 const TIMEOUT_MS = 9_000;
@@ -111,7 +114,7 @@ export function oracleBookQuestions(raw: OracleRawResult, question: string): Boo
     list.push({ query: `${raw.astrology.sunSign} símbolo elemento modalidade regente palavras-chave signo`, names: [raw.astrology.sunSign], topic: /signo|astrol/i, take: 1 });
   }
   if (raw.buziosSegundaCaida) list.push(...oracleBookQuestions({ buzios: raw.buziosSegundaCaida }, ''));
-  if (raw.ifa) list.push({ query: `O que ${raw.ifa.name} diz na consulta`, names: [raw.ifa.name], wholeChapter: true, take: 5 });
+  if (raw.ifa) list.push({ query: `O que ${raw.ifa.name} diz na consulta`, names: [raw.ifa.name], wholeChapter: true, take: 7 });
   if (raw.ceu) {
     list.push({ query: `${raw.ceu.phase} fase da Lua o que se faz`, names: [raw.ceu.phase], topic: /fases da lua/i, take: 1 });
     list.push({ query: `Lua em ${raw.ceu.moonSign} como sente o que a acalma signo Sol Ascendente`, names: [raw.ceu.moonSign], topic: /lua e o ascendente|lua em cada signo|lua nos signos/i, take: 1 });
@@ -134,7 +137,10 @@ export function oracleBookQuestions(raw: OracleRawResult, question: string): Boo
   if (raw.dados) list.push({ query: 'oráculo dos dados lançar três dados soma sentido', names: ['dados'], topic: /dados|manci|or[aá]culo/i, take: 1 });
   // Sobra sempre um lugar para a pergunta da pessoa.
   const picked = list.slice(0, MAX_QUESTIONS - 1);
-  if (question.trim()) picked.push({ query: question, take: 2 });
+  const odus = [raw.ifa?.name, ...[raw.buzios, raw.buziosSegundaCaida].map((b) => b && ODU_NAMES[b.openCount])].filter((n): n is string => Boolean(n));
+  if (question.trim()) {
+    picked.push(odus.length > 0 ? { query: `${odus.join(' ')} ${question}`, onlyOdus: odus, take: 2 } : { query: question, take: 2 });
+  }
   return picked;
 }
 
@@ -144,7 +150,7 @@ const oneLine = (t: string) => t.replace(/\s+/g, ' ').trim();
 /** Começo da linha, sem marcador nem numeração: "• Dez: grande..." → "dez grande...". */
 const lineStart = (line: string) => bare(line.replace(/^[\s•*–-]*/, '').replace(/^\d+\s*(?:—\s*)?(?=\D)/, ''));
 
-const CHAPTER_PARTS = [/resumo/i, /diz na consulta|na consulta/i, /^abertura$|natureza/i, /itan|hist[oó]ria/i];
+const CHAPTER_PARTS = [/resumo/i, /diz na consulta|na consulta/i, /^abertura$|natureza/i, /itan|hist[oó]ria/i, /trabalhos?\b|^(\d+\.\s)?eb[oó]/i, /preceito/i];
 
 /** Acha o capítulo com o nome exato e devolve as partes que servem para uma consulta. */
 async function chapterPassages(hits: RagSearchHit[], q: BookQuestion): Promise<Passage[]> {
@@ -153,17 +159,27 @@ async function chapterPassages(hits: RagSearchHit[], q: BookQuestion): Promise<P
   const numbered = (chapter: string) => /^\d+(-\w)?\.\s/.test(chapter);
   const found =
     hits.find((h) => names.includes(headingName(h.chapter))) ||
-    hits.find((h) => numbered(h.chapter) && names.some((n) => has(plain(h.chapter), n)));
+    hits.find((h) => numbered(h.chapter) && names.some((n) => has(plain(h.chapter), n))) ||
+    hits.find((h) => names.some((n) => has(plain(h.section), n)));
   if (!found) return pickPassages(hits, { ...q, topic: /diz na consulta|resumo|mist[eé]rio/i, take: 3 });
   const index = Number(/_c(\d+)$/.exec(found.chunkId)?.[1] || 0);
   const around = isCloudBrain()
-    ? await cloudAround(found.bookId, index, 45)
-    : loadBookChunks(found.bookId).slice(Math.max(0, index - 45), index + 46);
-  const belongs = (c: { chapter: string }) => c.chapter === found.chapter || numbered(c.chapter) || names.includes(headingName(c.chapter));
-  let from = Math.max(0, around.findIndex((c) => c.chunkId === found.chunkId));
-  let to = from;
-  while (from > 0 && belongs(around[from - 1])) from--;
-  while (to < around.length - 1 && belongs(around[to + 1])) to++;
+    ? await cloudAround(found.bookId, index, 60)
+    : loadBookChunks(found.bookId).slice(Math.max(0, index - 60), index + 61);
+  // Título perdido no meio do capítulo (falha do PDF): vale se alguma parte dele cita o nome certo.
+  const stray = new Set(around.filter((c) => names.some((n) => has(plain(c.section), n))).map((c) => c.chapter));
+  const own = (c: { chapter: string }) => c.chapter === found.chapter || names.includes(headingName(c.chapter));
+  const ofOther = (c: { chapter: string }) => isOtherOdu({ chapter: c.chapter.replace(/\(.*$/, '') }, q.names || []);
+  const after = (c: { chapter: string }) => own(c) || ((numbered(c.chapter) || stray.has(c.chapter)) && !ofOther(c));
+  // Antes do título do capítulo só existe o fim do capítulo anterior.
+  const isTitle = (c: { chapter: string }) => !numbered(c.chapter) && names.includes(headingName(c.chapter));
+  const before = (prev: { chapter: string }, current: { chapter: string }) => (isTitle(current) ? isTitle(prev) : after(prev));
+  const at = around.findIndex((c) => c.chunkId === found.chunkId);
+  if (at < 0) return pickPassages(hits, { ...q, take: 3 });
+  let from = at;
+  let to = at;
+  while (from > 0 && before(around[from - 1], around[from])) from--;
+  while (to < around.length - 1 && after(around[to + 1])) to++;
   const chapter = around.slice(from, to + 1);
   const titleOf = (c: { chapter: string; section: string }) => (numbered(c.chapter) ? c.chapter.replace(/^\d+(-\w)?\.\s/, '') : c.section);
   const picked = CHAPTER_PARTS.flatMap((part, i) => chapter.filter((c) => part.test(titleOf(c))).slice(0, i === 1 ? 2 : 1));
@@ -230,6 +246,16 @@ export function pickPassages(hits: RagSearchHit[], q: BookQuestion): Passage[] {
   return scored.sort((a, b) => b.score - a.score).slice(0, q.take).map((x) => x.passage);
 }
 
+const ALL_ODUS = IFA_ODUS.flatMap((_, r) => IFA_ODUS.map((__, l) => plain(ifaOdu(r, l).name)));
+/** O trecho é do capítulo de um odù que não saiu? */
+export function isOtherOdu(hit: { chapter: string; section?: string }, names: string[]): boolean {
+  // Os capítulos dos odùs do jogo de búzios já vêm inteiros por outro caminho.
+  if (/^o jogo de b[uú]zios \(I[IV]+\)|^\d+\s*—/i.test(hit.chapter)) return true;
+  const title = plain(`${hit.chapter} / ${hit.section || ''}`);
+  if (names.some((n) => has(title, plain(n)))) return false;
+  return [plain(hit.chapter), plain(hit.section || '')].some((t) => ALL_ODUS.some((n) => has(t, n)));
+}
+
 const search = (query: string, limit: number) => (isCloudBrain() ? cloudQuery : deepQuery)({ query, limit, useAiSynthesis: false, fullText: true });
 
 export async function getBookContext(questions: BookQuestion[], correlationId?: string): Promise<string> {
@@ -240,7 +266,7 @@ export async function getBookContext(questions: BookQuestion[], correlationId?: 
       Promise.all(questions.map(async (q) => {
           const { hits } = await search(q.query, q.wholeChapter || q.wholeSection ? 60 : 20);
           if (q.wholeSection) return sectionPassages(hits, q);
-          if (!q.wholeChapter) return pickPassages(hits, q);
+          if (!q.wholeChapter) return pickPassages(q.onlyOdus ? hits.filter((h) => !isOtherOdu(h, q.onlyOdus!)) : hits, q);
           return chapterPassages(hits, q);
         })),
       new Promise<never>((_, reject) => {

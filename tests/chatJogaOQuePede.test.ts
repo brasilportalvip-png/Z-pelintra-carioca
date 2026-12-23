@@ -1,0 +1,85 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import chat from '../api/chat.js';
+import { firestore } from '../serverlib/_firebaseAdmin.js';
+import * as gemini from '../serverlib/services/geminiService.js';
+import { isOtherOdu } from '../serverlib/services/bookContextService.js';
+import { drawForChat, namedOdu, requestedOracle } from '../src/oraculos/chatOracle.js';
+import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPersona.js';
+
+const natal = { fullName: 'Ana Souza', birthDate: '1990-05-15', birthTime: null, timezone: 'America/Sao_Paulo' };
+
+describe('O chat faz o jogo que a pessoa pediu', () => {
+  it.each([
+    ['O que este odù diz para mim? Fale do ire, do osogbo, do ebó e conte um itan dele', 'ifa_256'],
+    ['Como estão meus caminhos no trabalho e no dinheiro? O que os odùs que caíram avisam e qual ebó o livro ensina?', 'buzios_completo'],
+    ['joga búzios para mim', 'buzios_completo'],
+    ['tira uma carta do baralho cigano', 'baralho_cigano'],
+    ['qual meu anjo da guarda?', 'anjos_72'],
+    ['qual daimon fala comigo', 'daimons_72'],
+    ['como está a lua hoje', 'lua_ceu'],
+    ['faz minha numerologia', 'numerology'],
+    ['joga o tarot sobre odù', 'tarot'],
+    ['ele vai voltar para mim?', 'tarot'],
+    ['meu anjo, vou ser feliz no amor?', 'tarot'],
+    ['meus dados do cadastro mudaram, vou conseguir emprego?', 'tarot'],
+    ['meu namorado cigano vai casar comigo?', 'tarot'],
+  ])('%s', (message, type) => {
+    expect(requestedOracle(message)).toBe(type);
+    expect(Object.keys(drawForChat(message, natal, 'America/Sao_Paulo').raw).length).toBeGreaterThan(0);
+  });
+
+  it('reconhece o odù citado pelo nome, com ou sem acento', () => {
+    expect(namedOdu('o que Èjì Ogbè diz da saúde?')?.name).toBe('Èjì Ogbè');
+    expect(namedOdu('fala de oyeku irosun')?.name).toBe('Ọ̀yẹ̀kú Ìrosùn');
+    expect(namedOdu('o que é Obará nos búzios?')?.raw.buzios?.openCount).toBe(6);
+    expect(namedOdu('fala do odù Ogbè')?.name).toBe('Èjì Ogbè');
+    for (const outra of ['o que este odù diz?', 'oxe, o que é isso?', 'ele fala de mim?', 'joga búzios']) expect(namedOdu(outra)).toBeUndefined();
+  });
+
+  it('o capítulo de outro odù não entra na pergunta', () => {
+    expect(isOtherOdu({ chapter: 'Òdí Méjì (Odi Meji)' }, ['Ọ̀yẹ̀kú Ìrosùn'])).toBe(true);
+    expect(isOtherOdu({ chapter: '4. O que Ọ̀yẹ̀kú Ìrosùn diz na consulta' }, ['Ọ̀yẹ̀kú Ìrosùn'])).toBe(false);
+    expect(isOtherOdu({ chapter: 'Os ebós de Exu' }, ['Ọ̀yẹ̀kú Ìrosùn'])).toBe(false);
+  });
+
+  it('não troca o ebó por conselho genérico', () => {
+    expect(personalidadeZePelintraSuprema()).toContain('Não troque o ebó por conselho genérico');
+  });
+
+  describe('na rota de verdade', () => {
+    let prompt = '';
+    let raw: any;
+    const ask = async (message: string, key: string, history: any[] = []) => {
+      let json: any;
+      const res: any = { setHeader() {}, status() { return this; }, json(b: any) { json = b; return this; } };
+      await chat({ method: 'POST', query: {}, body: { message, history, idempotencyKey: key }, socket: {}, headers: { authorization: 'Bearer test_token_jogos' } } as any, res);
+      return json;
+    };
+    beforeEach(async () => {
+      await firestore.collection('users').doc('jogos').set({ uid: 'jogos', ...natal, credits: 50, role: 'user' });
+      vi.spyOn(gemini, 'executeGeminiWithFallback').mockImplementation(async (p: any) => {
+        prompt = p.systemInstruction; raw = p.rawOracleResult;
+        return { text: 'Leitura.', modelUsed: 'teste', attempts: 1, fallbackLevel: 0, latencyMs: 1, isFallback: false };
+      });
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    it('odù pedido, odù jogado e mostrado', async () => {
+      const r = await ask('O que este odù diz para mim?', `j${Math.random()}`);
+      expect(raw.ifa.name).toBeTruthy();
+      expect(raw.tarotSpread).toBeUndefined();
+      expect(r.cardRevealed).toBe(raw.ifa.name);
+      expect(r.creditsCost).toBe(5);
+    });
+    it('odù citado é explicado sem sortear outro', async () => {
+      await ask('O que Òdí Méjì fala sobre dinheiro?', `j${Math.random()}`);
+      expect(raw).toBeUndefined();
+      expect(prompt).toContain('Nenhum jogo foi feito');
+    });
+    it('continuar falando desse odù não faz jogo novo', async () => {
+      const r = await ask('e qual o ebó desse odù?', `j${Math.random()}`, [{ role: 'model', text: 'Saiu Òdí Méjì.' }]);
+      expect(r.messageType).toBe('ORACLE_FOLLOWUP');
+      expect(raw).toBeUndefined();
+    });
+  });
+});

@@ -76,9 +76,10 @@ describe('Todos os oráculos consultam o livro', () => {
     expect(texto).not.toContain('DEZ-DE-Copas');
   });
 
-  it('não leva suicídio nem previsão de morte', () => {
+  it('só suicídio fica fora; aviso de morte do odù passa', () => {
     const p = (excerpt: string) => isSensitivePassage({ chapter: '', section: '', excerpt });
-    expect(p('quem tira este signo pode morrer cedo')).toBe(true);
+    expect(p('capítulo sobre o suicídio')).toBe(true);
+    expect(p('quem tira este signo pode morrer cedo')).toBe(false);
     expect(p('O Enforcado representa pausa')).toBe(false);
   });
 

@@ -460,7 +460,7 @@ ${spiritualSystemContext}${bookContext}
 /** Orientação própria dos métodos novos. */
 const METHOD_NOTES: Record<string, string> = {
   ifa_256:
-    'Odù sorteado no opelê: a perna direita é a força principal e a esquerda a completa. Conte o que esse odù ensina, uma história dele se os livros trouxerem, e um conselho prático. Não mande fazer sacrifício de animal. Diga que oferenda e iniciação se tratam com um babalaô de confiança.',
+    'Odù sorteado no opelê: a perna direita é a força principal e a esquerda a completa. Leia o odù como o livro traz: o que ele diz na consulta, o ire e o osogbo, um itan dele, os preceitos e o ebó que o livro ensina, e o conselho central para a pergunta.',
   buzios_completo:
     'Duas caídas: o primeiro odù (buzios) é o principal, quem fala pela pessoa; o segundo (buziosSegundaCaida) completa o recado. Leia os dois separados e depois juntos. Se for o mesmo, o recado está reforçado.',
   lua_ceu:
@@ -470,7 +470,7 @@ const METHOD_NOTES: Record<string, string> = {
   anjos_72:
     'O guardião vem do nascimento e não muda; o mensageiro foi sorteado para esta pergunta. Fale dos dois com ternura e termine com uma prece curta escrita por você.',
   daimons_72:
-    'Trate o daimon como uma força interior: o desejo, o medo ou o orgulho que a pessoa precisa conhecer para não ser mandada por ele. Mostre o lado difícil e a força que nasce dele, e termine com o anjo que o equilibra. Não assuste. Nunca ensine evocação, selo, pacto, oferenda ou pedido ao daimon, nem diga que a pessoa está possuída ou perseguida.',
+    'Leia o daimon como o livro apresenta: título, legiões, como aparece e o que lhe é atribuído, e ligue isso à pergunta. Feche com o anjo de mesmo número, que a tradição põe para governá-lo.',
 };
 
 function buildStructuredLocalInterpretation(
@@ -565,8 +565,8 @@ function buildStructuredLocalInterpretation(
 
   if (raw.daimon) {
     body += `<h4>🔥 Daimon: ${raw.daimon.name}</h4>
-    <p>${raw.daimon.number}º dos 72, ${raw.daimon.title}. Uma força para conhecer em você, não para temer.</p>
-    <p>Quem equilibra: o anjo <strong>${raw.daimon.balancingAngel.name}</strong> — ${raw.daimon.balancingAngel.virtue}.</p>`;
+    <p>${raw.daimon.number}º dos 72, ${raw.daimon.title}.</p>
+    <p>O anjo que o governa: <strong>${raw.daimon.balancingAngel.name}</strong> — ${raw.daimon.balancingAngel.virtue}.</p>`;
   }
 
   if (raw.numerology) {

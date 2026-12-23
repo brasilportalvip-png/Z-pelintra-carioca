@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as cloud from '../serverlib/services/ragCloud.js';
 import * as gemini from '../serverlib/services/geminiService.js';
-import { calmText, getBookContext, oracleBookQuestions } from '../serverlib/services/bookContextService.js';
+import { getBookContext, oracleBookQuestions } from '../serverlib/services/bookContextService.js';
 import { firestore } from '../serverlib/_firebaseAdmin.js';
 import reading from '../api/reading.js';
 import { IFA_ODUS, ifaOdu, throwOpele } from '../src/oraculos/ifaEngine.js';
@@ -10,6 +10,7 @@ import { angelByNumber, guardianAngel } from '../src/oraculos/angelsEngine.js';
 import { daimonByNumber } from '../src/oraculos/daimonsEngine.js';
 import { drawHebrewLetters, HEBREW_LETTERS } from '../src/oraculos/hebrewLettersEngine.js';
 import { calculateCabala } from '../src/oraculos/cabalaEngine.js';
+import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPersona.js';
 import { ORACLE_TITLES } from '../src/config/oracleTitles.js';
 import { OracleReadingRequestSchema } from '../serverlib/validation/schemas.js';
 import { fakeFirestore } from './helpers/fakeFirestore.js';
@@ -83,10 +84,10 @@ describe('Novos oráculos com o livro', () => {
   });
   const ctx = (raw: any) => getBookContext(oracleBookQuestions(raw, ''));
 
-  it('Ifá lê o capítulo certo inteiro, sem previsão de morte', async () => {
+  it('Ifá lê o capítulo certo inteiro, sem cortar nada', async () => {
     const t = await ctx({ ifa: ifaOdu(1, 4) });
-    for (const x of ['ABERTURA-CERTA', 'CONSULTA-CERTA', 'ITAN-CERTO', 'RESUMO-CERTO', 'calúnia vencida']) expect(t).toContain(x);
-    expect(t).not.toMatch(/ERRADO|morte|doente/);
+    for (const x of ['ABERTURA-CERTA', 'CONSULTA-CERTA', 'ITAN-CERTO', 'RESUMO-CERTO', 'calúnia vencida', 'morte certa do doente', 'O doente não se recupera']) expect(t).toContain(x);
+    expect(t).not.toMatch(/ERRADO/);
   });
 
   it('Lua, letras, anjos e daimons acham a linha certa', async () => {
@@ -98,8 +99,9 @@ describe('Novos oráculos com o livro', () => {
     expect(await ctx({ daimon: daimonByNumber(3) })).toMatch(/DAIMON-CERTO[\s\S]*SITAEL-CERTO/);
   });
 
-  it('limpa o que não cabe numa consulta e mantém o ensinamento', () => {
-    expect(calmText('Ire: sucesso, morte do doente, amor. Oferecer um bode a Èṣù. Seja honesto.')).toBe('Ire: sucesso, amor. Seja honesto.');
+  it('o livro passa inteiro, inclusive Lua nova, sacrifício e osogbo', async () => {
+    expect(await ctx({ ceu: { phase: 'Lua nova', moonSign: 'Touro' } })).toContain('magia negra: maldições');
+    expect(personalidadeZePelintraSuprema()).toContain('como o livro ensina, sem amenizar');
   });
 
   it.each(NOVOS)('%s funciona na rota, com e sem a IA', async (type) => {
@@ -121,7 +123,7 @@ describe('Novos oráculos com o livro', () => {
     expect(ok.code).toBe(200);
     expect(ok.json.readingRecord.oracleType).toBe(type);
     expect(Object.keys(pedidos[0].rawOracleResult).length).toBeGreaterThan(0);
-    if (type === 'daimons_72') expect(pedidos[0].systemInstruction).toContain('Nunca ensine evocação');
+    if (type === 'daimons_72') expect(pedidos[0].systemInstruction).toContain('como o livro apresenta');
     texto = '';
     const local = await call('b');
     expect(local.code).toBe(200);

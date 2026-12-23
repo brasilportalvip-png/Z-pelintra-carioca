@@ -191,7 +191,7 @@ export const Readings: React.FC = () => {
     {
       id: 'daimons_72',
       title: ORACLE_TITLES.daimons_72,
-      desc: 'Uma das 72 forças da Goetia como espelho do que mexe com você por dentro, e o anjo que a equilibra.',
+      desc: 'Um dos 72 daimons da Goetia para a sua pergunta, e o anjo de mesmo número que o governa.',
       cost: READING_CONSULTATION_COST,
       icon: '🔥',
       badge: 'NOVO'

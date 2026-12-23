@@ -19,14 +19,12 @@ export interface BookQuestion {
   line?: RegExp;
   /** Lê o capítulo inteiro com esse nome e escolhe as partes úteis para consulta. */
   wholeChapter?: boolean;
-  /** Tira do trecho previsão de morte, doença e malefício. */
-  calm?: boolean;
 }
 
 const TIMEOUT_MS = 9_000;
 const MAX_QUESTIONS = 18; // a consulta completa junta todos os jogos
 const MAX_PASSAGES = 18;
-const PASSAGE_CHARS = 700;
+const PASSAGE_CHARS = 1_800; // o fragmento inteiro, sem cortar o livro
 
 const plain = (t: string) => normalizeText(t).replace(/[^a-z0-9]+/g, ' ').trim();
 /** Sem artigo na frente: "A Estrela" → "estrela", mas "Ás de Copas" continua inteiro. */
@@ -102,9 +100,9 @@ export function oracleBookQuestions(raw: OracleRawResult, question: string): Boo
     list.push({ query: `${raw.astrology.sunSign} símbolo elemento modalidade regente palavras-chave signo`, names: [raw.astrology.sunSign], topic: /signo|astrol/i, take: 1 });
   }
   if (raw.buziosSegundaCaida) list.push(...oracleBookQuestions({ buzios: raw.buziosSegundaCaida }, ''));
-  if (raw.ifa) list.push({ query: `O que ${raw.ifa.name} diz na consulta`, names: [raw.ifa.name], wholeChapter: true, calm: true, take: 5 });
+  if (raw.ifa) list.push({ query: `O que ${raw.ifa.name} diz na consulta`, names: [raw.ifa.name], wholeChapter: true, take: 5 });
   if (raw.ceu) {
-    list.push({ query: `${raw.ceu.phase} fase da Lua o que se faz`, names: [raw.ceu.phase], topic: /fases da lua/i, calm: true, take: 1 });
+    list.push({ query: `${raw.ceu.phase} fase da Lua o que se faz`, names: [raw.ceu.phase], topic: /fases da lua/i, take: 1 });
     list.push({ query: `Lua em ${raw.ceu.moonSign} como sente o que a acalma signo Sol Ascendente`, names: [raw.ceu.moonSign], topic: /lua e o ascendente|lua em cada signo|lua nos signos/i, take: 1 });
   }
   for (const { letter } of raw.letras || []) {
@@ -112,14 +110,14 @@ export function oracleBookQuestions(raw: OracleRawResult, question: string): Boo
   }
   if (raw.anjos) {
     for (const angel of [raw.anjos.guardiao, raw.anjos.mensageiro]) {
-      list.push({ query: `Gênio ${angel.name} dias que rege influência boa influência contrária`, names: [angel.name], line: new RegExp(`Gênio: ${angel.number} —`), topic: /g[eê]nios|72 anjos/i, calm: true, take: 1 });
+      list.push({ query: `Gênio ${angel.name} dias que rege influência boa influência contrária`, names: [angel.name], line: new RegExp(`Gênio: ${angel.number} —`), topic: /g[eê]nios|72 anjos/i, take: 1 });
     }
     list.push({ query: 'anjos da guarda e espíritos protetores, como ajudam a pessoa', names: ['anjos da guarda', 'anjos de guarda', 'anjo da guarda'], topic: /anjos? d[ae] guarda/i, take: 1 });
   }
   if (raw.daimon) {
-    list.push({ query: `Espírito ${raw.daimon.name} categoria legiões como aparece o que o livro lhe atribui`, names: [raw.daimon.name], line: new RegExp(`Nº: ${raw.daimon.number} — Espírito:`), topic: /72 esp[ií]ritos|goetia/i, calm: true, take: 1 });
+    list.push({ query: `Espírito ${raw.daimon.name} categoria legiões como aparece o que o livro lhe atribui`, names: [raw.daimon.name], line: new RegExp(`Nº: ${raw.daimon.number} — Espírito:`), topic: /72 esp[ií]ritos|goetia/i, take: 1 });
     const angel = raw.daimon.balancingAngel;
-    list.push({ query: `Gênio ${angel.name} dias que rege influência boa influência contrária`, names: [angel.name], line: new RegExp(`Gênio: ${angel.number} —`), topic: /g[eê]nios|72 anjos/i, calm: true, take: 1 });
+    list.push({ query: `Gênio ${angel.name} dias que rege influência boa influência contrária`, names: [angel.name], line: new RegExp(`Gênio: ${angel.number} —`), topic: /g[eê]nios|72 anjos/i, take: 1 });
   }
   if (raw.moedas) list.push({ query: 'jogar três moedas cara coroa oráculo consulta', names: ['moedas'], topic: /i ching|moeda|manci|or[aá]culo/i, take: 1 });
   if (raw.dados) list.push({ query: 'oráculo dos dados lançar três dados soma sentido', names: ['dados'], topic: /dados|manci|or[aá]culo/i, take: 1 });
@@ -135,33 +133,7 @@ const oneLine = (t: string) => t.replace(/\s+/g, ' ').trim();
 /** Começo da linha, sem marcador nem numeração: "• Dez: grande..." → "dez grande...". */
 const lineStart = (line: string) => bare(line.replace(/^[\s•*–-]*/, '').replace(/^\d+\s*(?:—\s*)?(?=\D)/, ''));
 
-const HARSH = new RegExp(
-  [
-    'mort|morr|iku\\b|cemiteri|suic|assassin|\\bmata(r|m|ndo)?\\b|\\bmatou\\b|derramamento|aborto',
-    'doenc|doente|enferm|cancer|tumor|leucemia|diabet|infecc|anemia|infertil|espermatoz|loucur|otite|aleijad|\\brins\\b',
-    'maldic|magia negra|quebranto|feiticos negativos|destrutiv|influenciar pessoas|devolvendo o mal',
-    'matanca|sacrific|\\b(galos?|galinhas?|pombos?|pombas?|bodes?|cabras?|carneiros?|ratos?|frang[oa]s?)\\b',
-    'homossexual|sodomia|pervers|prostitu|infie(l|is)\\b',
-  ].join('|')
-);
-
-/** Tira as frases de morte, doença e malefício, e deixa o ensinamento. */
-export function calmText(text: string): string {
-  return text
-    .split('\n')
-    .map((line) =>
-      line
-        .split(/(?<=[.;:])\s+/)
-        .map((part) => (HARSH.test(plain(part)) ? part.split(/,\s+/).filter((c) => !HARSH.test(plain(c))).join(', ') : part))
-        .filter((part) => plain(part).length > 2)
-        .join(' ')
-    )
-    .filter((line) => plain(line).length > 2)
-    .join('\n');
-}
-
 const CHAPTER_PARTS = [/resumo/i, /diz na consulta|na consulta/i, /^abertura$|natureza/i, /itan|hist[oó]ria/i];
-const CHAPTER_CHARS = 900;
 
 /** Acha o capítulo com o nome exato e devolve as partes que servem para uma consulta. */
 async function chapterPassages(hits: RagSearchHit[], q: BookQuestion): Promise<Passage[]> {
@@ -188,7 +160,7 @@ async function chapterPassages(hits: RagSearchHit[], q: BookQuestion): Promise<P
     .map((c) => ({
       chunkId: c.chunkId,
       citationLabel: `[${c.bookTitle} | ${c.chapter} › ${c.section} | ${c.pageStart ? `p. ${c.pageStart}` : 'p. não informada'}]`,
-      text: oneLine(q.calm ? calmText(c.text) : c.text).slice(0, CHAPTER_CHARS),
+      text: oneLine(c.text).slice(0, PASSAGE_CHARS),
     }))
     .filter((p) => p.text.length >= 25)
     .slice(0, q.take);
@@ -219,11 +191,10 @@ export function pickPassages(hits: RagSearchHit[], q: BookQuestion): Passage[] {
     const weak = names.every((n) => n.length < 4) && !topical;
     if (!exact && !loose && !(line && (starts || !weak))) continue;
     const text = exact || (loose && !starts) || !line ? h.excerpt : line;
-    const body = q.calm ? calmText(text) : text;
-    if (oneLine(body).length < 25) continue; // só o título, sem conteúdo
+    if (oneLine(text).length < 25) continue; // só o título, sem conteúdo
     scored.push({
       score: (line && q.line?.test(line) ? 6 : 0) + (exact ? 4 : 0) + (starts ? 3 : 0) + (topical ? 3 : 0) + (loose ? 1 : 0) + (text.length > 60 ? 1 : 0),
-      passage: { chunkId: h.chunkId, citationLabel: h.citationLabel, text: oneLine(body).slice(0, PASSAGE_CHARS) },
+      passage: { chunkId: h.chunkId, citationLabel: h.citationLabel, text: oneLine(text).slice(0, PASSAGE_CHARS) },
     });
   }
   return scored.sort((a, b) => b.score - a.score).slice(0, q.take).map((x) => x.passage);

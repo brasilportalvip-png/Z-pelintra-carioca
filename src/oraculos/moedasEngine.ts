@@ -15,7 +15,7 @@ export interface MoedasResult {
 const OUTCOMES: Record<number, { patternName: string; energy: string; advice: string }> = {
   3: {
     patternName: 'Três Caras — Abertura Clara',
-    energy: 'Sinal simbólico de movimento favorável, disposição e boas condições para agir.',
+    energy: 'Sinal de movimento favorável, disposição e boas condições para agir.',
     advice: 'Aproveite o embalo com planejamento e não conte vitória antes de consolidar o acordo.',
   },
   2: {
@@ -30,7 +30,7 @@ const OUTCOMES: Record<number, { patternName: string; energy: string; advice: st
   },
   0: {
     patternName: 'Três Coroas — Fechamento de Porta / Reavaliação',
-    energy: 'Indicação simbólica de freio: insistir do mesmo jeito tende a gerar desgaste.',
+    energy: 'Indicação de freio: insistir do mesmo jeito tende a gerar desgaste.',
     advice: 'Troque a estratégia ou redirecione sua energia para um caminho mais realista.',
   },
 };

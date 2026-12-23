@@ -796,6 +796,8 @@ export interface DeepQueryParams {
   traditions?: ReligiousArea[];
   limit?: number;
   useAiSynthesis?: boolean;
+  /** Uso interno: devolve o fragmento inteiro em `excerpt`, não só o começo. */
+  fullText?: boolean;
 }
 
 /** Peso de um termo num fragmento (BM25). */
@@ -812,7 +814,7 @@ export function combineScores(bm25: number, vectorScore: number | null): number 
   return Number((vectorScore !== null ? bm25 * 0.55 + vectorScore * 10 * 0.45 : bm25).toFixed(4));
 }
 
-export function toSearchHit(chunk: RagChunk, bm25: number, vectorScore: number | null, matchedTerms: string[]): RagSearchHit {
+export function toSearchHit(chunk: RagChunk, bm25: number, vectorScore: number | null, matchedTerms: string[], fullText = false): RagSearchHit {
   const pageLabel = chunk.pageStart !== null
     ? (chunk.pageEnd && chunk.pageEnd !== chunk.pageStart ? `p. ${chunk.pageStart}-${chunk.pageEnd}` : `p. ${chunk.pageStart}`)
     : 'p. não informada';
@@ -834,7 +836,7 @@ export function toSearchHit(chunk: RagChunk, bm25: number, vectorScore: number |
     score: combineScores(bm25, vectorScore),
     lexicalScore: Number(bm25.toFixed(4)),
     vectorScore: vectorScore !== null ? Number(vectorScore.toFixed(4)) : null,
-    excerpt: chunk.text.slice(0, 750),
+    excerpt: fullText ? chunk.text : chunk.text.slice(0, 750),
     citationLabel: `[${chunk.bookTitle} | ${chunk.author} | ${chunk.tradition} | ${chunk.chapter}${chunk.section && chunk.section !== chunk.chapter ? ` › ${chunk.section}` : ''} | ${pageLabel}]`,
     matchedTerms: Array.from(new Set(matchedTerms)),
     concepts: chunk.concepts,
@@ -906,7 +908,7 @@ export async function deepQuery(params: DeepQueryParams): Promise<RagDeepQueryRe
       : null;
 
     if (combineScores(bm25, vectorScore) <= 0.01) continue;
-    scored.push(toSearchHit(chunk, bm25, vectorScore, matchedTerms));
+    scored.push(toSearchHit(chunk, bm25, vectorScore, matchedTerms, params.fullText));
   }
 
   scored.sort((a, b) => b.score - a.score);

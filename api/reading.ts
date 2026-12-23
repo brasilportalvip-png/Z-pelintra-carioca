@@ -14,6 +14,7 @@ import { drawBaralhoCigano } from '../src/oraculos/baralhoCiganoEngine.js';
 import { drawBaralhoTradicional } from '../src/oraculos/baralhoTradicionalEngine.js';
 import { tossThreeCoins } from '../src/oraculos/moedasEngine.js';
 import { rollThreeDice } from '../src/oraculos/dadosEngine.js';
+import { getBookContext, oracleBookQuestions } from '../serverlib/services/bookContextService.js';
 import { CRISIS_REPLY, isCrisisMessage } from '../serverlib/services/careService.js';
 import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPersona.js';
 import {
@@ -299,6 +300,9 @@ try {
     spiritualSystemContext = 'Interprete com profundidade exclusivamente os resultados reais do oráculo fornecidos nesta consulta, respeitando o livre-arbítrio e sem inventar resultados.';
   }
 
+  // Livros do Cérebro: o que saiu no jogo e a pergunta da pessoa.
+  const bookContext = await getBookContext(oracleBookQuestions(rawResult, question?.trim() || ''), correlationId);
+
   // 5. Gemini Interpretation of the REAL Oracle Result
   const systemInstruction = `
 ${personalidadeZePelintraSuprema('Zé Pelintra Carioca')}
@@ -307,7 +311,7 @@ REGRAS DO MÉTODO (${type}):
 Você recebeu os resultados VERDADEIROS calculados pelo servidor. Não invente cartas, moedas, dados ou búzios diferentes dos enviados.
 Explique cada posição/resultado e sintetize uma reflexão clara e prática. Produza uma interpretação completa e bem estruturada (entre 1.200 e 3.200 caracteres), sem cortar no meio e sem fazer previsões fatais ou promessas absolutas.
 
-${spiritualSystemContext}
+${spiritualSystemContext}${bookContext}
 `.trim();
 
   let interpretationHtml = '';

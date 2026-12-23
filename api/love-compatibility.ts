@@ -23,6 +23,7 @@ import {
   failOperation,
 } from '../serverlib/services/operationService.js';
 import type { OracleReadingRecord, NatalData } from '../src/types/spiritual.js';
+import { getBookContext, oracleBookQuestions } from '../serverlib/services/bookContextService.js';
 import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPersona.js';
 import { z } from 'zod';
 
@@ -161,6 +162,16 @@ if (opCheck.status === 'processing') {
     return res.status(400).json({ error: calcErr.message || 'Erro ao processar mapas de compatibilidade.' });
   }
 
+  // Livros do Cérebro: os dois signos, as três cartas e o tema da relação.
+  const signs = [...new Set([synastryReport.person1.astrology.sunSign, synastryReport.person2.astrology.sunSign])];
+  const bookContext = await getBookContext(
+    [
+      ...signs.flatMap((sunSign) => oracleBookQuestions({ astrology: { sunSign } }, '')),
+      ...oracleBookQuestions({ tarotSpread: synastryReport.tarotSpread }, 'amor entre o casal, união, respeito e confiança no relacionamento'),
+    ],
+    correlationId
+  );
+
   // 5. Structure AI Prompt respecting official reading order
   const systemInstruction = `
 ${personalidadeZePelintraSuprema('Zé Pelintra Carioca')}
@@ -178,6 +189,7 @@ DIRETRIZES:
 - Não dê garantias cegas nem prometa retorno garantido. Respeite sempre o livre-arbítrio.
 - Não invente outras cartas de Tarot; fale estritamente sobre as cartas sorteadas acima.
 - Desenvolva a interpretação com profundidade, entre 700 e 2.800 caracteres, em português natural.
+${bookContext}
 `.trim();
 
   const userPrompt = `Realize a leitura completa da sinastria sagrada entre ${user.fullName} e ${fullName2}.`;

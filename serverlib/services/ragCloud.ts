@@ -711,7 +711,7 @@ export async function cloudQuery(params: DeepQueryParams): Promise<RagDeepQueryR
       const chunk = packs.get(idOf(s))?.[s.index % PACK_SIZE];
       if (!chunk) return [];
       const boost = phrase.length >= 6 && normalizeText(chunk.text).includes(phrase) ? 3.5 : 0;
-      return [toSearchHit(toChunk(s.entry.book, chunk), s.bm25 + boost, s.vector, s.terms)];
+      return [toSearchHit(toChunk(s.entry.book, chunk), s.bm25 + boost, s.vector, s.terms, params.fullText)];
     })
     .sort((a, b) => b.score - a.score)
     .slice(0, limit);

@@ -1,0 +1,122 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as cloud from '../serverlib/services/ragCloud.js';
+import * as gemini from '../serverlib/services/geminiService.js';
+import { getBookContext, oracleBookQuestions } from '../serverlib/services/bookContextService.js';
+import { isSensitivePassage } from '../serverlib/services/careService.js';
+import { firestore } from '../serverlib/_firebaseAdmin.js';
+import reading from '../api/reading.js';
+import love from '../api/love-compatibility.js';
+import chat from '../api/chat.js';
+import { fakeFirestore } from './helpers/fakeFirestore.js';
+
+const CARTAS = ['Copas', 'Paus', 'Espadas', 'Ouros'];
+const LIVRO = [
+  '[Página 10]\n# As 78 cartas\n',
+  '## XVII — A Estrela\n\nEm resumo: ESTRELA-DO-TARO. Representa esperança e fé nas cartas do tarô.\n',
+  '## V — O Papa\n\nEm resumo: PAPA-DO-TARO. Representa tradição nas cartas do tarô.\n',
+  '## XII — O Enforcado\n\nEm resumo: ENFORCADO-DO-TARO. Representa pausa nas cartas do tarô.\n',
+  '[Página 20]\n# Os milagres\n\n## A estrela dos magos\n\nUma estrela apareceu aos magos no Oriente, ESTRELA-ERRADA.\n',
+  '[Página 30]\n# As 36 cartas\n\nNome | Sentido\n\n1 — O Cavaleiro | Reiter | notícia rápida e movimento\n\n7 — A Cobra | Schlange | COBRA-DO-CIGANO, pessoa ardilosa\n',
+  '[Página 40]\n# O sentido de cada carta\n',
+  ...CARTAS.map((n) => `## ${n}\n\n• Ás: AS-DE-${n} significa começo do assunto.\n\n• Dez: DEZ-DE-${n} significa conclusão do assunto.\n`),
+  '[Página 50]\n# O sentido dos números\n\nNúmero — Palavras-chave | Luz | Sombra\n\n7 — SETE-CERTO sabedoria e análise | estudo | isolamento\n',
+  '[Página 60]\n# As dez sefirot\n\n• Nº: 8 — Sefirá: Hod; HOD-CERTO Tradução: Glória; Arcanjo: Miguel\n',
+  '[Página 70]\n# Os doze signos\n\n• Áries — ARIES-CERTO Elemento: Fogo; palavras-chave: iniciativa\n\n• Touro — TOURO-CERTO Elemento: Terra; palavras-chave: paciência\n',
+  '[Página 80]\n# 6 — Obará (Obara)\n\n• Abertos: 6. OBARA-CERTO Orixás: Xangô. Fala de riqueza depois da humilhação.\n',
+  '[Página 90]\n# Os oráculos de dados\n\n• Os dados: DADOS-CERTO lançam-se três dados e cada soma tem um sentido.\n',
+  '[Página 95]\n# I Ching\n\n## As três moedas\n\nJogam-se três moedas juntas, MOEDAS-CERTO, seis vezes, cara e coroa.\n',
+].join('\n');
+
+const contexto = (raw: any, pergunta = '') => getBookContext(oracleBookQuestions(raw, pergunta));
+
+beforeEach(async () => {
+  cloud.__useCloudForTests(fakeFirestore());
+  await cloud.cloudIngest([{ title: 'Livro da Casa', author: 'Flavio', tradition: 'Umbanda', content: LIVRO }]);
+  await cloud.cloudPrepare();
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  cloud.__useCloudForTests(null);
+});
+
+describe('Todos os oráculos consultam o livro', () => {
+  it.each([
+    ['tarot', { tarotSpread: [{ card: { name: 'A Estrela' } }] }, 'ESTRELA-DO-TARO'],
+    ['tarot com outro nome', { tarotSpread: [{ card: { name: 'O Hierofante' } }] }, 'PAPA-DO-TARO'],
+    ['tarot O Enforcado', { tarotSpread: [{ card: { name: 'O Enforcado' } }] }, 'ENFORCADO-DO-TARO'],
+    ['baralho cigano', { baralhoCigano: { cards: [{ card: { name: 'A Serpente' } }] } }, 'COBRA-DO-CIGANO'],
+    ['baralho comum: Ás', { baralhoTradicional: { cards: [{ card: { name: 'Ás de Copas' } }] } }, 'AS-DE-Copas'],
+    ['baralho comum: 10', { baralhoTradicional: { cards: [{ card: { name: '10 de Ouros' } }] } }, 'DEZ-DE-Ouros'],
+    ['búzios', { buzios: { oduName: 'Òbàrà', openCount: 6 } }, 'OBARA-CERTO'],
+    ['numerologia', { numerology: { lifePathNumber: 7 } }, 'SETE-CERTO'],
+    ['cabala', { cabala: { sephirahName: 'Hod (Glória)' } }, 'HOD-CERTO'],
+    ['astrologia', { astrology: { sunSign: 'Touro' } }, 'TOURO-CERTO'],
+    ['moedas', { moedas: {} }, 'MOEDAS-CERTO'],
+    ['dados', { dados: {} }, 'DADOS-CERTO'],
+  ])('%s', async (_nome, raw, esperado) => {
+    const texto = await contexto(raw);
+    expect(texto).toContain(esperado);
+    expect(texto).not.toContain('ESTRELA-ERRADA');
+  });
+
+  it('a consulta completa leva todos os jogos de uma vez', async () => {
+    const texto = await contexto({
+      tarotSpread: [{ card: { name: 'A Estrela' } }, { card: { name: 'O Hierofante' } }, { card: { name: 'O Enforcado' } }],
+      baralhoCigano: { cards: [{ card: { name: 'A Serpente' } }] },
+      baralhoTradicional: { cards: [{ card: { name: 'Ás de Copas' } }, { card: { name: '10 de Ouros' } }] },
+      buzios: { oduName: 'Òbàrà', openCount: 6 }, moedas: {}, dados: {},
+      numerology: { lifePathNumber: 7 }, cabala: { sephirahName: 'Hod (Glória)' }, astrology: { sunSign: 'Touro' },
+    }, 'meus caminhos');
+    for (const t of ['ESTRELA-DO', 'PAPA-DO', 'ENFORCADO-DO', 'COBRA-DO', 'AS-DE-Copas', 'DEZ-DE-Ouros', 'OBARA', 'MOEDAS', 'DADOS', 'SETE', 'HOD', 'TOURO']) expect(texto).toContain(t);
+  });
+
+  it('em lista, leva só a linha do que saiu', async () => {
+    const texto = await contexto({ baralhoTradicional: { cards: [{ card: { name: '10 de Ouros' } }] } });
+    expect(texto).not.toContain('AS-DE-');
+    expect(texto).not.toContain('DEZ-DE-Copas');
+  });
+
+  it('não leva suicídio nem previsão de morte', () => {
+    const p = (excerpt: string) => isSensitivePassage({ chapter: '', section: '', excerpt });
+    expect(p('quem tira este signo pode morrer cedo')).toBe(true);
+    expect(p('O Enforcado representa pausa')).toBe(false);
+  });
+
+  describe('na rota de verdade', () => {
+    const pedidos: string[] = [];
+    const call = async (handler: any, body: object) => {
+      let code = 0;
+      let json: any;
+      const res: any = { setHeader() {}, status(c: number) { code = c; return this; }, json(b: any) { json = b; return this; } };
+      await handler({ method: 'POST', query: {}, body, socket: {}, headers: { authorization: 'Bearer test_token_leitor' } }, res);
+      return { code, json };
+    };
+    beforeEach(async () => {
+      pedidos.length = 0;
+      await firestore.collection('users').doc('leitor').set({ uid: 'leitor', fullName: 'Ana Souza', birthDate: '1990-05-01', credits: 100, role: 'user' });
+      vi.spyOn(gemini, 'executeGeminiWithFallback').mockImplementation(async (p: any) => {
+        pedidos.push(p.systemInstruction);
+        return { text: 'Leitura pronta.', modelUsed: 'm', attempts: 1, fallbackLevel: 0, latencyMs: 1, isFallback: false };
+      });
+    });
+
+    it('leitura, sintonia amorosa e chat recebem os trechos', async () => {
+      expect((await call(reading, { type: 'astrology', idempotencyKey: `a${Date.now()}` })).code).toBe(200);
+      expect(pedidos[0]).toContain('TOURO-CERTO');
+      expect((await call(love, { fullName2: 'Beto Lima', birthDate2: '1988-04-01', idempotencyKey: `b${Date.now()}` })).code).toBe(200);
+      expect(pedidos[1]).toContain('TOURO-CERTO');
+      expect(pedidos[1]).toContain('ARIES-CERTO');
+      expect((await call(chat, { message: 'o que é Obará nos búzios, Xangô e riqueza?', history: [], idempotencyKey: `c${Date.now()}` })).code).toBe(200);
+      expect(pedidos[2]).toContain('OBARA-CERTO');
+    });
+
+    it('se o banco falhar, a leitura sai do mesmo jeito', async () => {
+      const db = fakeFirestore();
+      db.collection = () => { throw new Error('banco fora'); };
+      cloud.__useCloudForTests(db);
+      const r = await call(reading, { type: 'tarot', idempotencyKey: `d${Date.now()}` });
+      expect(r.code).toBe(200);
+      expect(pedidos[0]).not.toContain('TRECHOS DOS LIVROS');
+    });
+  });
+});

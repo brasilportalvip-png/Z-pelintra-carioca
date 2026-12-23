@@ -7,7 +7,8 @@ import { executeGeminiWithFallback } from '../serverlib/services/geminiService.j
 import { getTemporalContext } from '../src/oraculos/temporalEngine.js';
 import { classifyIntent } from '../src/oraculos/intentClassifier.js';
 import { analyzeQuestionRepetition } from '../src/oraculos/antiRepetition.js';
-import { drawTarotCards } from '../src/oraculos/tarotEngine.js';
+import { drawForChat, namedOdu, type ChatDraw } from '../src/oraculos/chatOracle.js';
+import { METHOD_NOTES } from '../src/oraculos/methodNotes.js';
 import { saveOracleReading } from '../src/oraculos/readingStorage.js';
 import {
   acquireOperation,
@@ -60,7 +61,8 @@ export function classifyChatMessageType(message: string, historyLength: number =
       norm.includes('explique melhor') ||
       norm.includes('o que significa essa') ||
       norm.includes('e sobre essa resposta') ||
-      norm.includes('naquela carta'))
+      norm.includes('naquela carta') ||
+      /\b(esse|desse|nesse|naquele) (odu|buzio|jogo|anjo|daimon)\b/.test(unaccented))
   ) {
     return 'ORACLE_FOLLOWUP';
   }
@@ -242,17 +244,18 @@ if (opCheck.status === 'processing') {
     return res.status(500).json({ error: 'Falha ao debitar créditos da consulta.' });
   }
 
-  // 5. Oracle Execution: REAL DRAW BEFORE GEMINI (GEMINI NEVER INVENTS CARDS)
-  let rawOracleResult: any = undefined;
-  if (messageType === 'ORACLE_QUESTION') {
-    const cardDraw = drawTarotCards(1);
-    rawOracleResult = {
-      tarotSpread: cardDraw,
-      method: 'tarot_one_card',
-    };
-  }
-
 try {
+  // 5. Oracle Execution: REAL DRAW BEFORE GEMINI (GEMINI NEVER INVENTS CARDS)
+  // Joga o que a pessoa pediu. Se ela citou um odù pelo nome, não sorteia outro: explica aquele.
+  const askedOdu = messageType === 'ORACLE_QUESTION' ? namedOdu(message) : undefined;
+  const draw: ChatDraw | undefined = messageType === 'ORACLE_QUESTION' && !askedOdu ? drawForChat(message, natalData, userTimezone) : undefined;
+  const rawOracleResult: any = draw?.raw;
+  const drawRule = draw
+    ? `O sistema realizou um sorteio ou cálculo digital REAL para esta pergunta (${draw.type}). Interprete EXATAMENTE o que saiu, abaixo. Não invente cartas, odùs ou resultados diferentes.\n${METHOD_NOTES[draw.type] || ''}`
+    : askedOdu
+      ? `A pessoa perguntou sobre o odù ${askedOdu.name}. Nenhum jogo foi feito: não diga que este odù saiu para ela. Responda sobre ele como o livro ensina.`
+      : 'Este é um aprofundamento da consulta anterior. Traga clareza, coerência e uma reflexão prática.';
+
   // 6. Assemble deep permanent spiritual profile & AI context
   const spiritualContext = await assembleSpiritualAIContext({
     user,
@@ -262,7 +265,9 @@ try {
 
   // Livros do Cérebro: a pergunta e a carta que saiu.
   const bookContext = await getBookContext(
-    [{ query: message, take: 5 }, ...oracleBookQuestions(rawOracleResult || {}, '')],
+    draw?.raw.ifa || draw?.raw.buzios || askedOdu
+      ? oracleBookQuestions(askedOdu ? askedOdu.raw : rawOracleResult, message)
+      : [{ query: message, take: 5 }, ...oracleBookQuestions(rawOracleResult || {}, '')],
     correlationId
   );
 
@@ -270,7 +275,7 @@ try {
 ${personalidadeZePelintraSuprema(activeName)}
 
 REGRAS DESTA CONSULTA:
-${rawOracleResult ? 'O sistema realizou um sorteio digital REAL para esta pergunta. Interprete EXATAMENTE a carta sorteada abaixo. Não invente cartas diferentes.' : 'Este é um aprofundamento da consulta anterior. Traga clareza, coerência e uma reflexão prática.'}
+${drawRule}
 Saudação apropriada ao horário: "${temporal.greeting}".
 Desenvolva a resposta com naturalidade e profundidade (entre 700 e 2.800 caracteres), em português brasileiro natural, sem cortar no meio.
 ${repetition.isRepeatedQuestion ? `Nota de repetição: ${repetition.adviceGuidance}` : ''}
@@ -302,8 +307,8 @@ ${spiritualContext.systemContext}${buildRecentConversation(history)}${bookContex
       id: chatReadingId,
       readingId: chatReadingId,
       uid: user.uid,
-      oracleType: 'tarot',
-      spreadType: messageType === 'ORACLE_FOLLOWUP' ? 'chat_followup' : 'uma_carta',
+      oracleType: draw?.type || (askedOdu ? 'odu' : 'tarot'),
+      spreadType: messageType === 'ORACLE_FOLLOWUP' ? 'chat_followup' : askedOdu ? 'chat_odu' : draw?.type === 'tarot' ? 'uma_carta' : 'chat',
       question: message,
       intent,
       natalSnapshot: natalData,
@@ -332,7 +337,7 @@ ${spiritualContext.systemContext}${buildRecentConversation(history)}${bookContex
       intentCategory: intent.primaryCategory,
       messageType,
       isFallback: geminiResult.isFallback,
-      cardRevealed: rawOracleResult?.tarotSpread?.[0]?.card?.name,
+      cardRevealed: draw?.label,
       readingId: chatReadingId,
     };
 

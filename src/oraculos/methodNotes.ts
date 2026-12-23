@@ -1,0 +1,15 @@
+/** Orientação própria dos métodos novos. */
+export const METHOD_NOTES: Record<string, string> = {
+  ifa_256:
+    'Odù sorteado no opelê: a perna direita é a força principal e a esquerda a completa. Leia o odù como o livro traz: o que ele diz na consulta, o ire e o osogbo, um itan dele, os preceitos e o ebó que o livro ensina, e o conselho central para a pergunta.',
+  buzios_completo:
+    'Duas caídas: o primeiro odù (buzios) é o principal, quem fala pela pessoa; o segundo (buziosSegundaCaida) completa o recado. Leia os dois separados e depois juntos. Se for o mesmo, o recado está reforçado.',
+  lua_ceu:
+    'Posições reais do céu neste momento, por cálculo astronômico. Não invente outras. Fale da fase da Lua, da Lua no signo e do que o momento favorece, e cite as próximas fases com as datas fornecidas.',
+  cabala_letras:
+    'Três letras hebraicas sorteadas: Situação, Desafio e Direção. Use o sentido da palavra, o caminho entre as esferas e o arcano de cada uma.',
+  anjos_72:
+    'O guardião vem do nascimento e não muda; o mensageiro foi sorteado para esta pergunta. Fale dos dois como o livro apresenta e termine com o que o livro ensina para pedir a ajuda deles.',
+  daimons_72:
+    'Leia o daimon como o livro apresenta: título, legiões, como aparece e o que lhe é atribuído, e ligue isso à pergunta. Feche com o anjo de mesmo número, que a tradição põe para governá-lo.',
+};

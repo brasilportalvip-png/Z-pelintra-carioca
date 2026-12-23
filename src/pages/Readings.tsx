@@ -236,7 +236,11 @@ export const Readings: React.FC = () => {
         })
       });
 
-      const data = await res.json();
+      // Se o servidor cair, a resposta não é JSON. A mesma chave é mantida para não cobrar duas vezes.
+      const data = await res.json().catch(() => ({
+        code: 'OPERATION_IN_PROGRESS',
+        error: 'O servidor não respondeu agora. Espere um minuto e tente de novo.',
+      }));
       if (!res.ok) {
         if (typeof data.newCreditsBalance === 'number') {
           setUserCredits(data.newCreditsBalance);

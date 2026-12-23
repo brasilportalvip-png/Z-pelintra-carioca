@@ -33,10 +33,10 @@ export const TermsOfService: React.FC = () => {
             <AlertCircle className="w-5 h-5 shrink-0 text-[#D4AF37] mt-0.5" />
             <div>
               <h2 className="font-serif text-sm font-bold text-[#D4AF37] mb-1">
-                Transparência: Experiência Digital Baseada em IA
+                Transparência: quem responde aqui
               </h2>
               <p className="text-xs text-gray-300 leading-relaxed">
-                O <strong>Zé Pelintra Carioca</strong> é uma experiência digital interativa de entretenimento e orientação espiritual baseada em inteligência artificial.
+                O <strong>Zé Pelintra Carioca</strong> é uma experiência digital interativa de entretenimento e orientação espiritual com atendimento automático: as respostas são geradas por sistema, na voz do personagem, e não por uma pessoa ou entidade incorporada.
                 As leituras de tarot, baralho cigano, baralho tradicional, búzios, moedas e dados não garantem resultados absolutos, riqueza fácil, retorno amoroso ou cura de enfermidades, e <strong>jamais substituem acompanhamento médico, psicológico, psiquiátrico, jurídico ou financeiro profissional</strong>.
               </p>
             </div>
@@ -55,8 +55,8 @@ export const TermsOfService: React.FC = () => {
               <li>Cada consulta oracular paga (Chat, Tarot, Baralho Cigano, Baralho Tradicional, Búzios, Moedas, Dados, Odù Ifá, Numerologia, Cabala, Astrologia, Ifá dos 256 Odùs, Búzios Completo, 22 Letras da Cabala, 72 Anjos, 72 Daimons, Lua e Céu de Agora ou Compatibilidade Amorosa) consome exatamente 5 créditos. Saudações e dúvidas de suporte consomem 0 créditos.</li>
               <li>A aquisição de créditos é realizada através de pacotes pré-pagos seguros processados pelo Mercado Pago com confirmação server-side.</li>
               <li>Agrados via LivePix (<code>livepix.gg/portalvipbrasil</code>) são <strong>100% voluntários e opcionais</strong>: não desbloqueiam créditos e não garantem proteção, amor ou resultados espirituais.</li>
-              <li>No chat interativo, caso a inteligência artificial sofra falha técnica total e não possa responder, o sistema efetua o estorno automático integral dos 5 créditos debitados.</li>
-              <li>Nas consultas oraculares completas, o sistema executa e persiste primeiramente o sorteio real (cartas, moedas, dados, conchas ou cálculos). Em caso de oscilação transitória na IA, entrega a interpretação estruturada derivada diretamente do sorteio; havendo falha crítica sem resultado utilizável, os créditos são integralmente estornados.</li>
+              <li>No chat interativo, caso o atendimento automático sofra falha técnica total e não possa responder, o sistema efetua o estorno automático integral dos 5 créditos debitados.</li>
+              <li>Nas consultas oraculares completas, o sistema executa e persiste primeiramente o sorteio real (cartas, moedas, dados, conchas ou cálculos). Em caso de oscilação transitória do sistema, entrega a interpretação estruturada derivada diretamente do sorteio; havendo falha crítica sem resultado utilizável, os créditos são integralmente estornados.</li>
             </ul>
           </section>
 

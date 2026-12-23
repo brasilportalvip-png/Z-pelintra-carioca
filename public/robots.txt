@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
+Allow: /guia
 Allow: /privacidade
 Allow: /termos
 Allow: /cerebro
@@ -12,6 +13,10 @@ Disallow: /chat
 Disallow: /credits
 Disallow: /diary
 Disallow: /dashboard
+Disallow: /readings
+Disallow: /pombagiras
+Disallow: /compatibility
+Disallow: /library
 Disallow: /account
 
 Sitemap: https://z-pelintra-carioca.vercel.app/sitemap.xml

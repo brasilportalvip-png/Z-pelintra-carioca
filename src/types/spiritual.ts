@@ -133,6 +133,8 @@ export interface OracleReadingRecord {
   uid: string;
   oracleType: 'tarot' | 'baralho_cigano' | 'baralho_tradicional' | 'buzios' | 'moedas' | 'dados' | 'numerology' | 'odu' | 'cabala' | 'astrology' | 'premium_complete' | 'ifa_256' | 'lua_ceu' | 'cabala_letras' | 'buzios_completo' | 'anjos_72' | 'daimons_72';
   spreadType?: string;
+  /** Junta as perguntas de uma mesma conversa do chat. */
+  conversationId?: string;
   question: string;
   intent: IntentAnalysis;
   natalSnapshot: NatalData;
@@ -214,6 +216,7 @@ export interface ReadingHistory {
   type: string;
   title: string;
   question?: string;
+  conversationId?: string;
   date: string;
   content: any;
   creditsUsed: number;

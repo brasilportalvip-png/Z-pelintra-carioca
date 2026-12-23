@@ -50,6 +50,7 @@ interface AppContextType {
   apiFetch: (url: string, options?: RequestInit) => Promise<Response>;
   setUserCredits: (credits: number) => void;
   addHistoryItem: (item: ReadingHistory) => void;
+  deleteHistoryItems: (ids: string[]) => Promise<void>;
   addDiaryEntry: (title: string, content: string, category: DiaryEntry['category']) => Promise<void>;
   deleteDiaryEntry: (id: string) => Promise<void>;
 }
@@ -207,6 +208,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               type: data.oracleType || 'tarot',
               title: readingTitle(d.id, data),
               question: String(data.question || '').startsWith('Consulta geral aos oráculos') ? undefined : data.question,
+              conversationId: data.conversationId,
               date: data.createdAt || new Date().toISOString(),
               content: data.interpretationHtml,
               creditsUsed: data.creditCost ?? 0,
@@ -402,6 +404,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setHistory((prev) => [item, ...prev.filter((h) => h.id !== item.id)]);
   };
 
+  const deleteHistoryItems = async (ids: string[]) => {
+    const res = await apiFetch('/api/account?action=reading_delete', { method: 'POST', body: JSON.stringify({ ids }) });
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(result.error || 'Não deu pra apagar agora. Tenta de novo.');
+    setHistory((prev) => prev.filter((h) => !ids.includes(h.id)));
+  };
+
   const diaryRequest = async (action: string, body: unknown) => {
     const res = await apiFetch(`/api/account?action=${action}`, { method: 'POST', body: JSON.stringify(body) });
     const result = await res.json().catch(() => ({}));
@@ -437,6 +446,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         apiFetch,
         setUserCredits,
         addHistoryItem,
+        deleteHistoryItems,
         addDiaryEntry,
         deleteDiaryEntry,
       }}

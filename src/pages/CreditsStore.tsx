@@ -160,8 +160,8 @@ export const CreditsStore: React.FC = () => {
         </h2>
 
         <p className="mx-auto mt-2 max-w-xl text-xs text-gray-300 md:text-sm">
-          Escolha um plano e finalize o pagamento no checkout oficial do Mercado Pago.
-          Cada pergunta/consulta oracular consome 5 créditos.
+          Escolhe teu plano e paga no Mercado Pago, no Pix ou cartão, sem estresse.
+          Cada pergunta ou consulta usa 5 créditos.
         </p>
 
         {user && (
@@ -273,7 +273,7 @@ export const CreditsStore: React.FC = () => {
             Quer agradar Seu Zé por fora?
           </h3>
           <p className="mt-1 text-xs leading-relaxed text-gray-300">
-            Whisky, cerveja gelada, charuto de chocolate, calabresa acebolada e velas de 7 a 21 dias pelo LivePix oficial.
+            Whisky, cerveja gelada, charuto de chocolate, calabresa acebolada, vela… Só se tu quiser, pelo LivePix oficial.
           </p>
         </div>
         <a

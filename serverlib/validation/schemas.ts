@@ -11,6 +11,7 @@ export const ChatMessageSchema = z.object({
   })).max(20).optional().default([]),
   pomboGiraName: z.string().max(100).optional().default('Zé Pelintra Carioca das Almas'),
   idempotencyKey: z.string().max(100).optional(),
+  conversationId: z.string().regex(/^[a-zA-Z0-9_-]{8,80}$/).optional(),
 });
 
 export const OracleReadingRequestSchema = z.object({

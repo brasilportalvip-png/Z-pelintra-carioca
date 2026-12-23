@@ -14,10 +14,14 @@ import {
   User,
   ArrowLeft,
   Gift,
+  MessagesSquare,
+  Plus,
 } from 'lucide-react';
+import { ConversationsPanel, groupConversations, type Conversation } from '../components/ConversationsPanel';
+import { parseCommand, type ChatCommand } from '../data/siteGuide.js';
 import { ReadingViewer } from '../components/ReadingViewer';
 import { ORACLE_QUESTION_COST } from '../config/pricing';
-import { AI_TRANSPARENCY_NOTICE, ZE_IMAGES, type ZeEmotionKey } from '../data/zePelintra.js';
+import { SERVICE_NOTICE, ZE_IMAGES, type ZeEmotionKey } from '../data/zePelintra.js';
 
 function generateClientUUID(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -30,24 +34,31 @@ interface ChatMessage {
   id: string;
   role: 'user' | 'model';
   text: string;
+  /** Recado do próprio site (abrir tela, nova conversa): não vai para a consulta. */
+  local?: boolean;
 }
 
+const newConversationId = () => `conv_${generateClientUUID()}`;
+
 /** Conversa guardada enquanto o site está aberto: ir em Créditos e voltar não apaga nada. */
-let savedChat: { uid: string; messages: ChatMessage[] } | null = null;
+let savedChat: { uid: string; messages: ChatMessage[]; conversationId: string } | null = null;
 
 const EMOTION_LABELS: Record<ZeEmotionKey, string> = {
-  sorrindo: 'Na boa, pronto pro papo',
-  pensativo: 'Lendo a tua verdade...',
-  prospero: 'Cartas na mesa',
-  brinde: 'Salve! Brinde na mesa',
+  sorrindo: 'De boa, só na escuta',
+  pensativo: 'Peraí que eu tô vendo aqui...',
+  prospero: 'Tá na mesa, parceiro',
+  brinde: 'Já é! Manda a próxima',
 };
 
 export const Chat: React.FC = () => {
-  const { user, logout, apiFetch, setUserCredits, addHistoryItem } = useApp();
-  const { openAgradoModal, summonEmotionPopup } = useZePresence();
+  const { user, logout, apiFetch, setUserCredits, addHistoryItem, history, deleteHistoryItems } = useApp();
+  const { openAgradoModal, summonEmotionPopup, agradoCall } = useZePresence();
   const navigate = useNavigate();
 
   const [messages, setMessages] = useState<ChatMessage[]>(() => (savedChat && savedChat.uid === user?.uid ? savedChat.messages : []));
+  const [conversationId, setConversationId] = useState(() => (savedChat && savedChat.uid === user?.uid ? savedChat.conversationId : newConversationId()));
+  const [showConversations, setShowConversations] = useState(false);
+  const [askDelete, setAskDelete] = useState(false);
   const [inputText, setInputText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -62,12 +73,74 @@ export const Chat: React.FC = () => {
   const CREDIT_COST = ORACLE_QUESTION_COST; // 5 créditos
 
   useEffect(() => {
-    if (user) savedChat = { uid: user.uid, messages };
-  }, [messages, user]);
+    if (user) savedChat = { uid: user.uid, messages, conversationId };
+  }, [messages, user, conversationId]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isTyping]);
+
+  const startNew = (text?: string) => {
+    setConversationId(newConversationId());
+    setMessages(text ? [{ id: 'loc_' + Date.now(), role: 'model', text, local: true }] : []);
+    setRevealedCard(null);
+    setErrorMsg('');
+    setZeEmotion('sorrindo');
+    setShowConversations(false);
+    setAskDelete(false);
+  };
+
+  const openConversation = (c: Conversation) => {
+    setConversationId(c.id);
+    setMessages(c.items.flatMap((i): ChatMessage[] => [
+      { id: `${i.id}_p`, role: 'user', text: i.question || '' },
+      { id: i.id, role: 'model', text: String(i.content || '') },
+    ]));
+    setRevealedCard(null);
+    setErrorMsg('');
+    setShowConversations(false);
+  };
+
+  const removeConversation = async (c: Conversation) => {
+    await deleteHistoryItems(c.items.map((i) => i.id));
+    if (c.id === conversationId) startNew('Pronto, rasguei essa folha do caderno. Começa outra aí, na moral.');
+  };
+
+  const deleteCurrent = async () => {
+    const saved = groupConversations(history).find((c) => c.id === conversationId);
+    try {
+      if (saved) await removeConversation(saved);
+      else startNew('Pronto, mesa limpa. Manda a próxima.');
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Não deu pra apagar agora. Tenta de novo.');
+    } finally {
+      setAskDelete(false);
+    }
+  };
+
+  /** Ordem para o site: faz na hora, sem gastar crédito. */
+  const runCommand = (command: ChatCommand, userText: string) => {
+    const reply = (text: string) => setMessages((prev) => [
+      ...prev,
+      { id: 'usr_' + Date.now(), role: 'user', text: userText, local: true },
+      { id: 'loc_' + Date.now(), role: 'model', text, local: true },
+    ]);
+    const go = (text: string, to: () => void) => {
+      reply(text);
+      window.setTimeout(to, 900);
+    };
+    switch (command.type) {
+      case 'open': return go(`Já é! Tô te levando pra **${command.page.name}**. Tua conversa fica guardada aqui.`, () => navigate(command.page.path));
+      case 'new': return startNew('Folha nova no caderno. Fala aí, qual é a boa?');
+      case 'close': return go('Fechou, parceiro! A conversa ficou guardada em **Conversas**. Vai na fé.', () => { startNew(); navigate('/dashboard'); });
+      case 'back': return go('Bora voltar então.', () => navigate(-1));
+      case 'delete': return setAskDelete(true);
+      case 'list': return setShowConversations(true);
+      case 'agrado': return openAgradoModal();
+      case 'profile': return setShowUserPanel(true);
+      case 'logout': return go('Valeu a visita! Volta sempre.', handleLogout);
+    }
+  };
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -76,7 +149,7 @@ export const Chat: React.FC = () => {
     if (isTyping) return;
 
     if (!user) {
-      setErrorMsg('Faça login para conversar com Zé Pelintra Carioca.');
+      setErrorMsg('Entra na tua conta primeiro, parceiro.');
       return;
     }
 
@@ -84,6 +157,9 @@ export const Chat: React.FC = () => {
     const userText = inputText.trim();
     setInputText('');
     setErrorMsg('');
+    const command = parseCommand(userText);
+    if (command) return runCommand(command, userText);
+    const sentIn = conversationId;
     setRevealedCard(null);
 
     const userMsg: ChatMessage = {
@@ -99,7 +175,7 @@ export const Chat: React.FC = () => {
 
     try {
       // Só as mensagens anteriores: a atual já vai em `message`.
-      const chatHistory = messages.slice(-20).map((m) => ({
+      const chatHistory = messages.filter((m) => !m.local).slice(-20).map((m) => ({
         role: m.role,
         text: m.text.slice(0, 4000),
       }));
@@ -111,6 +187,7 @@ export const Chat: React.FC = () => {
           history: chatHistory,
           pomboGiraName: 'Zé Pelintra Carioca das Almas',
           idempotencyKey: currentChatIdempotencyKeyRef.current,
+          conversationId: sentIn,
         }),
       });
 
@@ -125,7 +202,7 @@ export const Chat: React.FC = () => {
         if (data.code !== 'OPERATION_IN_PROGRESS') {
           currentChatIdempotencyKeyRef.current = generateClientUUID();
         }
-        throw new Error(data.error || 'Erro na conexão com a mesa de Seu Zé.');
+        throw new Error(data.error || 'A linha caiu aqui na mesa. Tenta de novo.');
       }
 
       currentChatIdempotencyKeyRef.current = generateClientUUID();
@@ -137,7 +214,7 @@ export const Chat: React.FC = () => {
       setMessages([
         ...nextMessages,
         {
-          id: 'mdl_' + Date.now(),
+          id: data.readingId || 'mdl_' + Date.now(),
           role: 'model',
           text: data.reply,
         },
@@ -154,7 +231,7 @@ export const Chat: React.FC = () => {
       // Trigger a lively floating emotion popup every 2 replies to remind of agrados
       if (replyCountRef.current % 2 === 0) {
         window.setTimeout(() => {
-          summonEmotionPopup(replyCountRef.current % 6);
+          summonEmotionPopup();
         }, 3000);
       }
 
@@ -164,6 +241,7 @@ export const Chat: React.FC = () => {
         type: 'chat',
         title: 'Conversa no chat',
         question: userText,
+        conversationId: sentIn,
         date: new Date().toISOString(),
         content: data.reply,
         creditsUsed: data.creditsCost !== undefined ? data.creditsCost : CREDIT_COST,
@@ -207,7 +285,7 @@ export const Chat: React.FC = () => {
               Zé Pelintra Carioca
             </h1>
             <p className="mb-5 text-sm leading-relaxed text-gray-200">
-              Faça login para sentar na mesa e abrir sua consulta com Seu Zé.
+              Entra na tua conta, puxa a cadeira e abre o jogo com Seu Zé.
             </p>
             <button
               type="button"
@@ -260,7 +338,7 @@ export const Chat: React.FC = () => {
               className="flex min-h-[40px] items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-600 to-red-700 px-3 py-1.5 text-xs font-bold text-white shadow-[0_0_16px_rgba(220,38,38,0.45)] cursor-pointer"
             >
               <Gift className="h-4 w-4 text-[#F5D67A]" />
-              <span className="hidden sm:inline">Agrado LivePix</span>
+              <span className="hidden sm:inline">{agradoCall}</span>
               <span className="sm:hidden">Agrado</span>
             </button>
 
@@ -304,6 +382,25 @@ export const Chat: React.FC = () => {
               {EMOTION_LABELS[zeEmotion]}
               {revealedCard ? ` · ${revealedCard}` : ''}
             </p>
+            <div className="mt-2 flex justify-center gap-2">
+              <button
+                id="btn_chat_conversations"
+                type="button"
+                onClick={() => setShowConversations(true)}
+                className="flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/20 bg-black/75 px-3 text-xs font-semibold text-gray-100 cursor-pointer"
+              >
+                <MessagesSquare className="h-3.5 w-3.5" /> Conversas
+              </button>
+              <button
+                id="btn_chat_new"
+                type="button"
+                disabled={isTyping || messages.length === 0}
+                onClick={() => startNew()}
+                className="flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#D4AF37]/45 bg-black/75 px-3 text-xs font-semibold text-[#F5D67A] disabled:opacity-40 cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" /> Nova conversa
+              </button>
+            </div>
           </div>
         </div>
 
@@ -313,7 +410,7 @@ export const Chat: React.FC = () => {
             {messages.length === 0 && (
               <div className="mx-auto my-4 max-w-md rounded-2xl border border-[#D4AF37]/30 bg-black/55 p-4 text-center">
                 <p className="font-serif text-sm italic text-[#F5D67A]">
-                  “Senta aí, puxa a cadeira e fala reto. Eu entendo de amor, dinheiro, gente falsa e caminho torto. O que tá pegando?”
+                  “Coé! Puxa a cadeira e manda a real, sem caô. De amor, dinheiro, falsidade e caminho torto eu entendo. Qual é a parada?”
                 </p>
               </div>
             )}
@@ -342,7 +439,7 @@ export const Chat: React.FC = () => {
             {isTyping && (
               <div className="flex justify-start">
                 <div className="rounded-2xl border border-[#D4AF37]/35 bg-black/75 px-4 py-3 text-sm text-[#F5D67A] backdrop-blur-md">
-                  Seu Zé tá dando uma tragada no charuto e abrindo teu jogo...
+                  Segura aí, mermão, que o Zé tá abrindo teu jogo...
                 </div>
               </div>
             )}
@@ -367,8 +464,8 @@ export const Chat: React.FC = () => {
                 type="text"
                 placeholder={
                   user.credits >= CREDIT_COST
-                    ? 'Fala reto pro Seu Zé...'
-                    : 'Faltam créditos para consultar (dúvidas são grátis)'
+                    ? 'Manda a real pro Seu Zé...'
+                    : 'Tá sem crédito (tirar dúvida é de graça)'
                 }
                 value={inputText}
                 onChange={(e) => setInputText(e.target.value)}
@@ -416,10 +513,34 @@ export const Chat: React.FC = () => {
                 <span>Perfil</span>
               </button>
             </div>
-            <p className="text-center text-[10px] leading-snug text-gray-400">{AI_TRANSPARENCY_NOTICE}</p>
+            <p className="text-center text-[10px] leading-snug text-gray-400">{SERVICE_NOTICE}</p>
           </form>
         </div>
       </div>
+
+      {showConversations && (
+        <ConversationsPanel
+          history={history}
+          currentId={conversationId}
+          onOpen={openConversation}
+          onNew={() => startNew()}
+          onDelete={removeConversation}
+          onClose={() => setShowConversations(false)}
+        />
+      )}
+
+      {askDelete && (
+        <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/85 px-4" role="dialog" aria-modal="true" aria-label="Apagar conversa">
+          <div className="w-full max-w-sm rounded-2xl border border-[#D4AF37]/50 bg-[#0b0406] p-5 text-center">
+            <p className="font-serif text-lg font-bold text-[#F5D67A]">Apagar esta conversa?</p>
+            <p className="mt-2 text-sm text-gray-200">Ela some de vez, e os créditos usados não voltam.</p>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setAskDelete(false)} className="min-h-[44px] rounded-xl border border-white/20 text-sm text-gray-200 cursor-pointer">Deixa quieto</button>
+              <button id="btn_confirm_delete_chat" type="button" onClick={deleteCurrent} className="min-h-[44px] rounded-xl bg-red-700 text-sm font-bold text-white cursor-pointer">Apagar</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showUserPanel && (
         <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/92 px-3 py-4 backdrop-blur-md">

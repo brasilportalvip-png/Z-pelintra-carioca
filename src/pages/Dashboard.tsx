@@ -19,19 +19,19 @@ import { ZE_IMAGES } from '../data/zePelintra.js';
 
 export const Dashboard: React.FC = () => {
   const { user } = useApp();
-  const { openAgradoModal } = useZePresence();
+  const { openAgradoModal, agradoCall } = useZePresence();
   const navigate = useNavigate();
 
   if (!user) return null;
 
   const shortcuts = [
     { to: '/readings', title: 'Oráculos', desc: 'Tarot, Búzios, Odù, Numerologia e Cabala', icon: Compass },
-    { to: '/compatibility', title: 'Sintonia Amorosa', desc: 'Cruzamento de mapas e cartas do casal', icon: Heart },
+    { to: '/compatibility', title: 'Sintonia Amorosa', desc: 'Bota os dois nomes na mesa e vê no que dá', icon: Heart },
     { to: '/pombagiras', title: 'Falange & Guardiões', desc: 'Malandros, Zé Pelintra e Pombagiras', icon: Users },
-    { to: '/diary', title: 'Diário Espiritual', desc: 'Registre sonhos, sinais e experiências', icon: BookOpen },
-    { to: '/library', title: 'Biblioteca', desc: 'Velas de 7 a 21 dias, ervas e fundamentos', icon: Library },
-    { to: '/readings?historico=1', title: 'Minhas consultas', desc: 'Reveja suas leituras e conversas anteriores', icon: History },
-    { to: '/credits', title: 'Créditos & Planos', desc: 'Recarga via Mercado Pago e Tarot completo', icon: Coins },
+    { to: '/diary', title: 'Diário Espiritual', desc: 'Anota sonho, sinal e o que te cutucou hoje', icon: BookOpen },
+    { to: '/library', title: 'Biblioteca', desc: 'Vela, erva, banho e fundamento, tudo explicadinho', icon: Library },
+    { to: '/readings?historico=1', title: 'Minhas consultas', desc: 'Relê o que já saiu, de graça', icon: History },
+    { to: '/credits', title: 'Créditos & Planos', desc: 'Recarga pelo Mercado Pago, no Pix ou cartão', icon: Coins },
   ];
 
   return (
@@ -57,10 +57,10 @@ export const Dashboard: React.FC = () => {
             Salve a Malandragem · Mesa aberta
           </p>
           <h1 className="mt-1 font-serif text-3xl font-bold text-white md:text-4xl">
-            Bem-vindo, {user.fullName}
+            Coé, {user.fullName}!
           </h1>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-gray-300">
-            Chega junto que aqui não tem enrolação. Pergunte direto no chat ou escolha um dos oráculos da casa. Cada consulta utiliza 5 créditos.
+            Chega junto que aqui não tem caô. Manda a pergunta no chat ou escolhe um oráculo da casa. Cada consulta usa 5 créditos.
           </p>
 
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3 md:justify-start">
@@ -80,7 +80,7 @@ export const Dashboard: React.FC = () => {
               className="inline-flex min-h-[46px] items-center justify-center gap-2 rounded-xl border border-[#D4AF37]/60 bg-black/60 px-5 py-2.5 text-sm font-bold text-[#F5D67A] transition-colors hover:bg-red-950/60 cursor-pointer"
             >
               <Gift className="h-4 w-4" />
-              <span>Mandar agrado</span>
+              <span>{agradoCall}</span>
             </button>
 
             <PWAInstallButton variant="compact" />

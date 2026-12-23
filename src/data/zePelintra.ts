@@ -7,8 +7,8 @@ import zeProsperoImg from '../assets/images/ze_prospero_1797865651920.jpg';
 
 export const LIVEPIX_URL = 'https://livepix.gg/portalvipbrasil';
 
-export const AI_TRANSPARENCY_NOTICE =
-  'Experiência digital de entretenimento e orientação espiritual baseada em IA. Não substitui aconselhamento médico, psicológico, jurídico ou financeiro, nem garante resultados.';
+export const SERVICE_NOTICE =
+  'Entretenimento e orientação espiritual com atendimento automático. Não substitui aconselhamento médico, psicológico, jurídico ou financeiro, nem garante resultados.';
 
 export const VOLUNTARY_AGRADO_NOTICE =
   'O apoio via LivePix é 100% voluntário e opcional. Não bloqueia consultas, não substitui créditos e não garante resultados espirituais, proteção ou retornos.';
@@ -40,7 +40,7 @@ export const ZE_HERO_MOODS: ZeEmotionScene[] = [
     title: 'Salve a Boa Conversa',
     subtitle: 'Boas-vindas da Lapa',
     quote:
-      'Chega mais, senta aqui na mesa que o papo é reto e com respeito. Me conta: o que está tirando o teu sono hoje?',
+      'Coé, chega mais! Puxa a cadeira que aqui o papo é reto e na moral. Me conta: o que tá tirando teu sono?',
     ctaLabel: 'Conversar no chat',
     ctaAction: 'chat',
     image: zeSorrindoImg,
@@ -50,8 +50,8 @@ export const ZE_HERO_MOODS: ZeEmotionScene[] = [
     title: 'Tradição e Respeito',
     subtitle: 'Cultura carioca da Lapa',
     quote:
-      'Samba, respeito, elegância e boa conversa fazem parte da tradição. Se quiser apoiar este projeto de forma voluntária, a mesa está aberta.',
-    ctaLabel: 'Conhecer agrados opcionais',
+      'Samba, beca alinhada e respeito na palavra: malandro raiz é isso aí. E se tu quiser deixar um agrado, a mesa tá aberta, sem obrigação.',
+    ctaLabel: 'Ver os agrados',
     ctaAction: 'livepix',
     image: zeBrindeImg,
   },
@@ -60,7 +60,7 @@ export const ZE_HERO_MOODS: ZeEmotionScene[] = [
     title: 'Olho Vivo na Verdade',
     subtitle: 'Reflexão sem bajulação',
     quote:
-      'Ô minha filha, meu parceiro: você quer enxergar a realidade ou só ouvir o que agrada ao coração? Porque são duas coisas bem diferentes.',
+      'Ô minha filha, ô parceiro: tu quer a verdade ou quer ouvir caô bonito? Porque são duas coisas bem diferentes, tá ligado?',
     ctaLabel: 'Abrir o jogo',
     ctaAction: 'chat',
     image: zePensativoImg,
@@ -70,51 +70,8 @@ export const ZE_HERO_MOODS: ZeEmotionScene[] = [
     title: 'Clareza nas Escolhas',
     subtitle: 'Baralho, búzios e caminhos',
     quote:
-      'Sorte ajuda, mas postura, palavra firme e planejamento fazem toda diferença. Vamos olhar as possibilidades com os pés no chão.',
+      'Sorte ajuda, mermão, mas palavra firme e pé no chão é que seguram a onda. Bora ver o que tem na mesa pra tu.',
     ctaLabel: 'Consultar oráculos',
-    ctaAction: 'chat',
-    image: zeProsperoImg,
-  },
-];
-
-export const ZE_POPUP_MOMENTS: ZeEmotionScene[] = [
-  {
-    key: 'pensativo',
-    title: 'Pergunta para Refletir',
-    subtitle: 'Reflexão da mesa',
-    quote:
-      'Você quer conhecer a verdade ou está procurando uma resposta que apenas agrade ao seu coração? Porque são duas coisas diferentes.',
-    ctaLabel: 'Conversar no chat',
-    ctaAction: 'chat',
-    image: zePensativoImg,
-  },
-  {
-    key: 'sorrindo',
-    title: 'Papo Reto e Elegante',
-    subtitle: 'Zé Pelintra Carioca',
-    quote:
-      'Na tradição da Lapa, respeito e bom humor abrem qualquer conversa. Respire fundo e veja a situação com mais leveza e clareza.',
-    ctaLabel: 'Ir para o chat',
-    ctaAction: 'chat',
-    image: zeSorrindoImg,
-  },
-  {
-    key: 'brinde',
-    title: 'Apoie se Quiser',
-    subtitle: 'Agrado voluntário (opcional)',
-    quote:
-      'Este portal é mantido com carinho. Se você curte o projeto e quiser mandar um apoio voluntário simbólico, o LivePix está disponível — sem obrigação nenhuma.',
-    ctaLabel: 'Ver agrado opcional',
-    ctaAction: 'livepix',
-    image: zeBrindeImg,
-  },
-  {
-    key: 'prospero',
-    title: 'Pés no Chão, Cabeça Erguida',
-    subtitle: 'Direcionamento prático',
-    quote:
-      'Antes de perguntar se o vento vai mudar, vale pensar: que passo concreto você pode dar hoje para cuidar da sua própria caminhada?',
-    ctaLabel: 'Abrir o chat',
     ctaAction: 'chat',
     image: zeProsperoImg,
   },
@@ -132,42 +89,42 @@ export const ZE_AGRADOS_LIST: ZeAgradoOption[] = [
   {
     id: 'cafe_amendoim',
     name: 'Amendoim e petisco de boteco',
-    description: 'Representação simbólica da descontração tradicional da boemia carioca.',
+    description: 'Tira-gosto de botequim, pra prosa render até o sol raiar.',
     suggestedValue: 'R$ 15',
     category: 'Petisco',
   },
   {
     id: 'charuto_chocolate',
-    name: 'Charuto de chocolate (simbólico)',
-    description: 'Apoio voluntário simbólico ao projeto, inspirado no ícone clássico da persona.',
+    name: 'Charuto de chocolate',
+    description: 'Não faz fumaça e adoça a boca. O Zé se amarra.',
     suggestedValue: 'R$ 25',
     category: 'Tradição',
   },
   {
     id: 'petisco_calabresa',
     name: 'Porção de calabresa acebolada',
-    description: 'Referência cultural aos tradicionais petiscos com cebola, alface, azeitona e limão.',
+    description: 'Saindo da chapa, com cebola, azeitona e limão do lado.',
     suggestedValue: 'R$ 40',
     category: 'Petisco',
   },
   {
     id: 'brinde_lapa',
-    name: 'Brinde simbólico da Lapa',
-    description: 'Contribuição opcional inspirada no samba, na música e na hospitalidade carioca.',
+    name: 'Brinde da Lapa',
+    description: 'Uma rodada no balcão, com samba no fundo e copo pra cima.',
     suggestedValue: 'R$ 50',
     category: 'Cultura',
   },
   {
     id: 'velas_cores',
     name: 'Velas tradicionais (7, 17 ou 21 dias)',
-    description: 'Referência simbólica às cores vermelha, preta e branca presentes na mesa cultural.',
+    description: 'Vermelha, preta e branca: as cores da mesa do Zé.',
     suggestedValue: 'R$ 70',
     category: 'Firmeza',
   },
   {
     id: 'apoio_livre',
     name: 'Apoio voluntário de valor livre',
-    description: 'Contribua com qualquer valor apenas se desejar apoiar a manutenção digital do portal.',
+    description: 'Tu escolhe quanto. Dois ou vinte, o Zé agradece igual.',
     suggestedValue: 'Livre',
     category: 'Cultura',
   },

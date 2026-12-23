@@ -64,6 +64,26 @@
   ],
   "rewrites": [
     {
+      "source": "/guia",
+      "destination": "/guia.html"
+    },
+    {
+      "source": "/guia/:slug",
+      "destination": "/guia/:slug.html"
+    },
+    {
+      "source": "/cerebro",
+      "destination": "/paginas/cerebro.html"
+    },
+    {
+      "source": "/privacidade",
+      "destination": "/paginas/privacidade.html"
+    },
+    {
+      "source": "/termos",
+      "destination": "/paginas/termos.html"
+    },
+    {
       "source": "/excluir-conta",
       "destination": "/excluir-conta.html"
     },

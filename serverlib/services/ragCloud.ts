@@ -386,7 +386,7 @@ async function embedStep(entry: Entry): Promise<void> {
   for (let i = 0; i < chunks.length; i += 100) {
     vectors.push(...(await embedTexts(chunks.slice(i, i + 100).map((c) => c.text), 'RETRIEVAL_DOCUMENT')));
   }
-  if (vectors.every((v) => !v)) throw new Error('A IA não devolveu a busca por significado. Confira a GEMINI_API_KEY.');
+  if (vectors.every((v) => !v)) throw new Error('A busca por significado não respondeu. Confira a chave do Google na Vercel.');
   const data = Buffer.concat(vectors.map(packVector));
   const store = entry.store!;
   const ops: Op[] = [{ ref: col('rag_vecs').doc(packId(entry.book.bookId, store.gen, store.vecs.length)), data: { data }, bytes: data.length }];
@@ -410,6 +410,12 @@ async function embedStep(entry: Entry): Promise<void> {
 
 export async function cloudCatalog(): Promise<RagBookRecord[]> {
   return (await load()).map((e) => e.book);
+}
+
+/** Os títulos dos livros da casa, para o Zé saber o que tem na estante. Nunca atrapalha a consulta. */
+export async function houseBooks(): Promise<string[]> {
+  if (!isCloudBrain()) return [];
+  return (await cloudCatalog().catch(() => [])).map((b) => b.title).slice(0, 40);
 }
 
 export async function cloudGraph(): Promise<RagConceptGraph> {
@@ -591,7 +597,7 @@ export async function cloudPrepare(): Promise<PrepareStatus> {
   }
 
   if (unembedded.length > 0) {
-    if (!getGeminiClient()) return status('significado', 'A busca por palavras está pronta. Falta a GEMINI_API_KEY para a busca por significado.', { done: true });
+    if (!getGeminiClient()) return status('significado', 'A busca por palavras está pronta. Falta a chave do Google na Vercel para a busca por significado.', { done: true });
     const entry = unembedded[0];
     const step = Math.min(EMBED_STEP, entry.book.chunkCount - vecDone(entry));
     try {
@@ -600,7 +606,7 @@ export async function cloudPrepare(): Promise<PrepareStatus> {
       const text = String(err?.message || err);
       if (!isFirestoreQuota(err) && (err?.status === 429 || /\b429\b|RESOURCE_EXHAUSTED/.test(text))) {
         logger.warn('RAG embeddings rate limited', { error: text.slice(0, 200) });
-        return status('significado', 'O Gemini pediu uma pausa.', { wait: true });
+        return status('significado', 'O leitor pediu uma pausa.', { wait: true });
       }
       throw err;
     }

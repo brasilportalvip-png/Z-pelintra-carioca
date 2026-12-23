@@ -16,7 +16,7 @@ describe('página pública de exclusão de conta (/excluir-conta)', () => {
 
   it('o endereço /excluir-conta abre a página (antes da regra que manda tudo para o app)', () => {
     const vercel = JSON.parse(fs.readFileSync('vercel.json', 'utf8'));
-    expect(vercel.rewrites[0]).toEqual({ source: '/excluir-conta', destination: '/excluir-conta.html' });
+    expect(vercel.rewrites).toContainEqual({ source: '/excluir-conta', destination: '/excluir-conta.html' });
   });
 });
 
@@ -28,7 +28,7 @@ describe('Política de Privacidade em página simples (/politica-de-privacidade)
     expect(html).toContain('Dados Pessoais Coletados');
     expect(html).toContain('href="/excluir-conta"');
     const vercel = JSON.parse(fs.readFileSync('vercel.json', 'utf8'));
-    expect(vercel.rewrites[1]).toEqual({ source: '/politica-de-privacidade', destination: '/politica-de-privacidade.html' });
+    expect(vercel.rewrites).toContainEqual({ source: '/politica-de-privacidade', destination: '/politica-de-privacidade.html' });
     expect(vercel.rewrites.at(-1).source).toBe('/((?!api/).*)');
   });
 });

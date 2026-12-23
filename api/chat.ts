@@ -212,16 +212,16 @@ if (opCheck.status === 'processing') {
     let supportText = '';
     if (messageType === 'SUPPORT') {
       const first = String(user.fullName || '').trim().split(/\s+/)[0] || 'meu camarada';
-      supportText = siteHelp(message) || `Fala, ${first}! Cada consulta custa **5 créditos**, e tirar dúvida é de graça. Os planos: Prata **R$ 50** (30 créditos), Ouro **R$ 100** (65) e Diamante **R$ 150** (110), pelo Mercado Pago, na tela **Créditos**.\n\nAqui no chat tu pergunta o que quiser. Na tela **Oráculos** tem Tarot, Baralho Cigano, Baralho Tradicional, Búzios, Búzios Completo, Moedas, Dados, Odù Ifá, Ifá dos 256 Odùs, Numerologia, Cabala, 22 Letras da Cabala, 72 Anjos, 72 Daimons, Astrologia e Lua e Céu de Agora.\n\nAgrado pelo LivePix é só pra quem quer: nunca trava nada. Ficou alguma dúvida? Escreve pra **brasilportalvip@gmail.com**.`;
+      supportText = siteHelp(message) || `Salve, ${first}! Cada consulta custa **5 créditos**, e tirar dúvida é de graça. Os planos: Prata **R$ 50** (30 créditos), Ouro **R$ 100** (65) e Diamante **R$ 150** (110), pelo Mercado Pago, na tela **Créditos**.\n\nAqui no chat você pergunta o que quiser. Na tela **Oráculos** tem Tarot, Baralho Cigano, Baralho Tradicional, Búzios, Búzios Completo, Moedas, Dados, Odù Ifá, Ifá dos 256 Odùs, Numerologia, Cabala, 22 Letras da Cabala, 72 Anjos, 72 Daimons, Astrologia e Lua e Céu de Agora.\n\nAgrado pelo LivePix é só pra quem quer: nunca trava nada. Ficou alguma dúvida? Escreve pra **brasilportalvip@gmail.com**.`;
     } else {
       const first = String(user.fullName || '').trim().split(/\s+/)[0] || 'meu camarada';
       const hello = [
-        `Coé, ${first}! ${temporal.greeting}. Puxa a cadeira, fica à vontade e manda o que tá pegando.`,
-        `Salve, ${first}! ${temporal.greeting}. Chegou na hora boa: a mesa tá posta e o papo é reto. Qual é a boa?`,
-        `Fala, ${first}! ${temporal.greeting}, meu camarada. Tô aqui de chapéu na mão pra te ouvir. Conta aí.`,
-        `E aí, ${first}, beleza? ${temporal.greeting}! Senta aí e desembucha, que aqui não tem caô.`,
+        `${temporal.greeting}, ${first}! Fique à vontade e me conte o que está acontecendo.`,
+        `Salve, ${first}! ${temporal.greeting}. A mesa está posta. Sobre o que você quer conversar?`,
+        `${temporal.greeting}, ${first}. Bom te ver por aqui. O que trouxe você hoje?`,
+        `Salve, ${first}! ${temporal.greeting}. Pode falar, que aqui o papo é reto e com respeito.`,
       ];
-      supportText = `${hello[message.length % hello.length]} (Bater na porta é de graça; cada consulta usa 5 créditos.)`;
+      supportText = `${hello[message.length % hello.length]} (Conversar é de graça; cada consulta usa 5 créditos.)`;
     }
 
     return res.status(200).json({

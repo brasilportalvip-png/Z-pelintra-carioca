@@ -87,6 +87,16 @@ describe('Zé conhece o site', () => {
   });
 });
 
+describe('Sotaque na medida', () => {
+  it('no máximo uma ou duas gírias, tratando por você', () => {
+    const p = personalidadeZePelintraSuprema();
+    expect(p).toContain('UMA ou DUAS gírias leves na resposta inteira');
+    expect(p).toContain('Trate a pessoa por "você"');
+    expect(p).not.toMatch(/três a seis/);
+    for (const texto of [ler('api/chat.ts'), ler('src/pages/Chat.tsx'), ler('src/data/siteGuide.ts')]) expect(texto).not.toMatch(/[Mm]ermão|Coé|tá ligado|bolado/);
+  });
+});
+
 describe('Conversas: abrir, juntar e apagar', () => {
   const item = (id: string, conversationId: string | undefined, date: string, question: string) => ({ id, conversationId, date, question, userId: 'u', type: 'tarot', title: 'Conversa no chat', content: 'r', creditsUsed: 5 });
   it('junta as perguntas da mesma conversa, na ordem', () => {

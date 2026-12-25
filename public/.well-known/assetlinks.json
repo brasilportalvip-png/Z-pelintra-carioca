@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.portalvipbrasil.zepelintra",
+      "sha256_cert_fingerprints": [
+        "C9:F5:01:86:AA:06:44:98:E8:67:F2:A2:FE:AB:48:C9:97:F9:ED:50:8D:06:9C:D4:74:56:7B:49:66:1E:40:D7"
+      ]
+    }
+  }
+]

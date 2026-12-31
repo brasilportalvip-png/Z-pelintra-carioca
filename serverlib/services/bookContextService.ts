@@ -73,7 +73,7 @@ const ODU_NAMES = [
 const chapterOf = (query: string, chapter: RegExp, take: number, start = /./): BookQuestion => ({ query, wholeSection: { chapter, start }, take });
 
 /** Búzios abertos → lugar do Méjì em IFA_ODUS, só onde o livro afirma a ligação (em 2, 12, 13, 15 e 16 as linhagens variam). */
-const MEJI_DOS_BUZIOS: Record<number, number> = { 1: 7, 3: 8, 4: 4, 5: 14, 6: 6, 7: 3, 8: 0, 9: 9, 10: 15, 11: 5, 14: 10 };
+export const MEJI_DOS_BUZIOS: Record<number, number> = { 1: 7, 3: 8, 4: 4, 5: 14, 6: 6, 7: 3, 8: 0, 9: 9, 10: 15, 11: 5, 14: 10 };
 
 /** O que procurar nos livros para cada tipo de jogo. */
 export function oracleBookQuestions(raw: OracleRawResult, question: string): BookQuestion[] {
@@ -413,8 +413,10 @@ export async function getBookContext(questions: BookQuestion[], correlationId?: 
   if (questions.length === 0 || (!isCloudBrain() && loadCatalog().length === 0)) return '';
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
+    // O capítulo inteiro do odù abre a lista, na ordem do livro: trecho achado antes embaralharia os trabalhos.
+    const emOrdem = [...questions.filter((q) => q.inteiro), ...questions.filter((q) => !q.inteiro)];
     const found = await Promise.race([
-      Promise.all(questions.map(async (q) => {
+      Promise.all(emOrdem.map(async (q) => {
           const { hits } = await search(q.query, q.wholeChapter || q.wholeSection ? 60 : 20);
           if (q.wholeSection) return sectionPassages(hits, q);
           if (q.line) return pickPassages(await wholeEntries(hits, q.line), q);

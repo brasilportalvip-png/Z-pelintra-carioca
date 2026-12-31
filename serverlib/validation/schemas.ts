@@ -7,7 +7,7 @@ export const ChatMessageSchema = z.object({
   message: z.string().min(1, 'Mensagem não pode ser vazia').max(2000, 'Mensagem muito longa (máximo 2000 caracteres)'),
   history: z.array(z.object({
     role: z.enum(['user', 'model']),
-    text: z.string().max(4000)
+    text: z.string().max(12000)
   })).max(20).optional().default([]),
   pomboGiraName: z.string().max(100).optional().default('Zé Pelintra Carioca das Almas'),
   idempotencyKey: z.string().max(100).optional(),

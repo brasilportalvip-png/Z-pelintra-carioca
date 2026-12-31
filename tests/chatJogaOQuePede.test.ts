@@ -91,6 +91,12 @@ describe('O chat faz o jogo que a pessoa pediu', () => {
         expect(prompt).toContain('268 (odù Odi Meji)');
       }
     });
+    it('pediu os ebós do odù: a lista sai inteira', async () => {
+      const r = await ask('me fala do odu odi e seu ebo', `j${Math.random()}`);
+      expect(raw).toBeUndefined();
+      for (let n = 245; n <= 281; n++) expect(r.reply).toContain(`Ebó ${n}`);
+      expect((await ask('o que Òdí fala sobre dinheiro?', `j${Math.random()}`)).reply).toBe('Leitura.');
+    });
     it('continuar falando desse odù não faz jogo novo', async () => {
       const r = await ask('e qual o ebó desse odù?', `j${Math.random()}`, [{ role: 'model', text: 'Saiu Òdí Méjì.' }]);
       expect(r.messageType).toBe('ORACLE_FOLLOWUP');

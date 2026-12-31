@@ -29,7 +29,7 @@ import {
 } from '../serverlib/services/spiritualProfileService.js';
 import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPersona.js';
 import { requireBookContext, oracleBookQuestions, writingTime } from '../serverlib/services/bookContextService.js';
-import { perguntasLivres } from '../serverlib/services/bookSubjects.js';
+import { CUIDADOS_DO_EBO, eboPeloNumero, ebosDoOdu, ebosPedidos, perguntasLivres, regraDoEbo, simples } from '../serverlib/services/bookSubjects.js';
 import { falangeContext, mentionedFalange } from '../serverlib/services/falangeService.js';
 import { findFalange } from '../src/data/falange.js';
 import { siteGuideText, siteHelp } from '../src/data/siteGuide.js';
@@ -262,13 +262,17 @@ if (opCheck.status === 'processing') {
 try {
   // 5. Oracle Execution: REAL DRAW BEFORE GEMINI (GEMINI NEVER INVENTS CARDS)
   // Joga o que a pessoa pediu. Se ela citou um odù pelo nome, não sorteia outro: explica aquele.
-  const askedOdu = messageType === 'ORACLE_QUESTION' && !speaker ? namedOdu(message) : undefined;
-  const draw: ChatDraw | undefined = messageType === 'ORACLE_QUESTION' && !askedOdu && !speaker ? drawForChat(message, natalData, userTimezone) : undefined;
+  // Ebó pedido pelo número do livro também não é jogo: vai direto a ele.
+  const askedEbos = !speaker && !/\b(jog|lanc|tir[ae]|consult)\w*/.test(simples(message)) ? ebosPedidos(message) : [];
+  const askedOdu = messageType === 'ORACLE_QUESTION' && !speaker && !askedEbos.length ? namedOdu(message) : undefined;
+  const draw: ChatDraw | undefined = messageType === 'ORACLE_QUESTION' && !askedOdu && !askedEbos.length && !speaker ? drawForChat(message, natalData, userTimezone) : undefined;
   const rawOracleResult: any = draw?.raw;
   const drawRule = speaker
     ? `Quem dá este conselho é ${speaker.name}. Nenhum jogo foi feito: não diga que saiu carta, odù ou búzio. Fale de si só com o que está na ficha do livro, abaixo. Não invente história, reino, falange, ponto nem oferenda; o que a ficha não trouxer, não afirme. O conselho é para a vida da pessoa, no jeito desta entidade.`
     : draw
     ? `O sistema realizou um sorteio ou cálculo digital REAL para esta pergunta (${draw.type}). Interprete EXATAMENTE o que saiu, abaixo. Não invente cartas, odùs ou resultados diferentes.\n${METHOD_NOTES[draw.type] || ''}`
+    : askedEbos.length
+    ? `Nenhum jogo foi feito: não diga que saiu carta, odù ou búzio. ${regraDoEbo(askedEbos)}`
     : askedOdu
       ? `A pessoa perguntou sobre o odù ${askedOdu.name}. Nenhum jogo foi feito: não diga que este odù saiu para ela. Responda sobre ele como o livro ensina.${askedOdu.contagem ? ` ${askedOdu.contagem}` : ''}`
       : 'Este é um aprofundamento da consulta anterior. Traga clareza, coerência e uma reflexão prática.';
@@ -288,8 +292,10 @@ try {
     : null;
   const bookStart = Date.now();
   const bookContext = speaker && entityContext ? '' : await requireBookContext(
-    draw?.raw.ifa || draw?.raw.buzios || askedOdu
-      ? oracleBookQuestions(askedOdu ? askedOdu.raw : rawOracleResult, message)
+    askedEbos.length
+      ? [...askedEbos.map(eboPeloNumero), CUIDADOS_DO_EBO]
+      : draw?.raw.ifa || draw?.raw.buzios || askedOdu
+      ? [...(askedOdu?.raw.buzios && /\b(ebos?|trabalhos?|oferendas?|despachos?)\b/.test(simples(message)) ? [ebosDoOdu(askedOdu.raw.buzios.openCount), CUIDADOS_DO_EBO] : []), ...oracleBookQuestions(askedOdu ? askedOdu.raw : rawOracleResult, message)]
       : [
           ...(speaker ? [{ query: `${speaker.name} Exu Pombagira ponto oferenda`, take: 5 }] : perguntasLivres(message)),
           ...oracleBookQuestions(rawOracleResult || previousResult || {}, ''),
@@ -334,8 +340,8 @@ ${speaker ? '' : `${siteGuideText({ credits: debitResult.newBalance, books: awai
       id: chatReadingId,
       readingId: chatReadingId,
       uid: user.uid,
-      oracleType: draw?.type || (askedOdu ? 'odu' : 'tarot'),
-      spreadType: speaker ? 'conselho_entidade' : messageType === 'ORACLE_FOLLOWUP' ? 'chat_followup' : askedOdu ? 'chat_odu' : draw?.type === 'tarot' ? 'uma_carta' : 'chat',
+      oracleType: draw?.type || (askedOdu || askedEbos.length ? 'odu' : 'tarot'),
+      spreadType: speaker ? 'conselho_entidade' : messageType === 'ORACLE_FOLLOWUP' ? 'chat_followup' : askedOdu || askedEbos.length ? 'chat_odu' : draw?.type === 'tarot' ? 'uma_carta' : 'chat',
       ...(conversationId && { conversationId }),
       question: message,
       intent,

@@ -70,6 +70,17 @@ describe('O chat faz o jogo que a pessoa pediu', () => {
         return { text: 'Leitura.', modelUsed: 'teste', attempts: 1, fallbackLevel: 0, latencyMs: 1, isFallback: false };
       });
     });
+    it('"qual meu odù verdadeiro" joga as oito mãos uma vez e guarda na conta', async () => {
+      const a = await ask('qual meu odu verdadeiro e qual ebo fazer', 'odu_vida_1');
+      const nome = /O ỌMỌ ODÙ DELA É (.+?)\. Não/.exec(prompt)?.[1];
+      expect(nome).toBeTruthy();
+      expect(raw.ifa.name).toBe(nome);
+      expect(a.cardRevealed).toBe(nome);
+      // Também no meio de uma conversa já começada.
+      await ask('qual é o meu odù de nascimento?', 'odu_vida_2', [{ role: 'user', text: 'oi' }, { role: 'model', text: 'Salve!' }]);
+      expect(/O ỌMỌ ODÙ DELA É (.+?)\. Não/.exec(prompt)?.[1]).toBe(nome);
+      expect(prompt).toContain('está guardado na conta dela');
+    });
     afterEach(() => vi.restoreAllMocks());
 
     it('odù pedido, odù jogado e mostrado', async () => {

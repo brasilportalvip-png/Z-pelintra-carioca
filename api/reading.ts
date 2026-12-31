@@ -21,6 +21,7 @@ import { readSky } from '../src/oraculos/skyEngine.js';
 import { drawHebrewLetters } from '../src/oraculos/hebrewLettersEngine.js';
 import { drawAngel, guardianAngel } from '../src/oraculos/angelsEngine.js';
 import { METHOD_NOTES } from '../src/oraculos/methodNotes.js';
+import { REGRA_DO_OPELE } from '../serverlib/odu.js';
 import { drawDaimon } from '../src/oraculos/daimonsEngine.js';
 import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPersona.js';
 import {
@@ -329,8 +330,8 @@ ${personalidadeZePelintraSuprema('Zé Pelintra Carioca')}
 
 REGRAS DO MÉTODO (${type}):
 Você recebeu os resultados VERDADEIROS calculados pelo servidor. Não invente cartas, moedas, dados ou búzios diferentes dos enviados.
-Explique cada posição/resultado e sintetize uma reflexão clara e prática. Produza uma interpretação completa e bem estruturada (entre 1.200 e 3.200 caracteres), sem cortar no meio e sem promessas absolutas. Se o livro trouxer aviso de morte, doença ou perda para o que saiu, dê o aviso e o caminho que ele ensina.
-${METHOD_NOTES[type] || ''}
+Explique cada posição/resultado e sintetize uma reflexão clara e prática. Produza uma interpretação completa e bem estruturada (entre ${type === 'ifa_256' ? '2.000 e 5.500' : '1.200 e 3.200'} caracteres), sem cortar no meio e sem promessas absolutas. Se o livro trouxer aviso de morte, doença ou perda para o que saiu, dê o aviso e o caminho que ele ensina.
+${METHOD_NOTES[type] || ''}${type === 'ifa_256' ? `\n${REGRA_DO_OPELE}` : ''}
 
 ${spiritualSystemContext}${bookContext}
 `.trim();
@@ -348,7 +349,7 @@ ${spiritualSystemContext}${bookContext}
       intent,
       rawOracleResult: rawResult,
       temperature: 0.8,
-      maxTokens: 2200,
+      maxTokens: type === 'ifa_256' ? 4200 : 2200,
       globalTimeoutMs: writingTime(bookStart),
       correlationId,
     });

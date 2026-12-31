@@ -335,7 +335,7 @@ Você recebeu os resultados VERDADEIROS calculados pelo servidor. Não invente c
 Explique cada posição/resultado e sintetize uma reflexão clara e prática. Produza uma interpretação completa e bem estruturada (${odu ? 'no tamanho dito no fim destas instruções' : 'entre 1.200 e 3.200 caracteres'}), sem cortar no meio e sem promessas absolutas. Se o livro trouxer aviso de morte, doença ou perda para o que saiu, dê o aviso e o caminho que ele ensina.
 ${METHOD_NOTES[type] || ''}${type === 'ifa_256' ? `\n${REGRA_DO_OPELE}` : ''}
 
-${spiritualSystemContext}${bookContext}${odu ? moldeDoOdu(bookContext, odu, { leitura: true, pergunta: userQuestion }) : ''}
+${spiritualSystemContext}${bookContext}${odu ? moldeDoOdu(bookContext, odu, { livre: true, leitura: true, pergunta: userQuestion }) : ''}
 `.trim();
 
   let interpretationHtml = '';
@@ -357,7 +357,7 @@ ${spiritualSystemContext}${bookContext}${odu ? moldeDoOdu(bookContext, odu, { le
     });
 
     if (geminiRes.text) {
-      interpretationHtml = odu ? montarOdu(geminiRes.text, bookContext, odu, { leitura: true, pergunta: userQuestion }) : geminiRes.text;
+      interpretationHtml = odu ? montarOdu(geminiRes.text, bookContext, odu, { livre: true, leitura: true, pergunta: userQuestion }) : geminiRes.text;
       modelUsed = geminiRes.modelUsed;
       fallbackLevel = geminiRes.fallbackLevel;
     }

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { firestore as banco } from '../serverlib/_firebaseAdmin.js';
-import { blocoDaConsulta, blocoDoResumo, continuaOdu, escreverPreceitos, escreverTrabalhos, itansDoCapitulo, moldeDoOdu, montarOdu, oduDaVida, pedeTrabalho, mesaDoOduDaVida, pedeOduDaVida, trabalhosDoCapitulo } from '../serverlib/odu.js';
+import { dispensaEscolha, blocoDaConsulta, blocoDoResumo, continuaOdu, escreverPreceitos, escreverTrabalhos, itansDoCapitulo, moldeDoOdu, montarOdu, oduDaVida, pedeTrabalho, mesaDoOduDaVida, pedeOduDaVida, trabalhosDoCapitulo } from '../serverlib/odu.js';
 import { oduDasMaos } from '../src/oraculos/omoOdu.js';
 import { namedOdu, primeiroOdu } from '../src/oraculos/chatOracle.js';
 import { ifaOdu } from '../src/oraculos/ifaEngine.js';
@@ -140,8 +140,8 @@ describe('O que é do livro sai do livro', () => {
   });
   it('monta a resposta inteira na ordem, sem frase de susto e com a pergunta no fim', () => {
     const fala = 'O perigo é iminente. O odù fala de viagem.\n\nVocê teme o quê?\n\n[[TRABALHOS 2]]\n\n[[ITAN 2]]';
-    const texto = montarOdu(fala, livro, odu, { abertura: 'Abertura de ensaio.', leitura: true, vida: true, ebo: true, pergunta: 'qual meu odu e qual ebo fazer' });
-    const ordem = ['Abertura de ensaio.', 'O odù fala de viagem.', 'pela sua pergunta:** Porta de ensaio.', '(II I / II I / II I / II I)', '- **Folhas:** folha de ensaio.', '- Fala de ensaio.', '- **Saúde:** cuidado de ensaio.', 'aviso, não sentença', '**Ire:** viagem.', 'como está no livro: A mulher que fez ebó', 'nenhuma das três servia', 'Outros itans de Ọ̀yẹ̀kú Ogbè no livro:** O barco de ensaio', 'traz ainda:** Reza do odù.', 'Regra de ensaio.', 'Modo um.', 'Modo dois.', 'Para que você quer o ebó'].map((t) => texto.indexOf(t));
+    const texto = montarOdu(fala, livro, odu, { livre: true, abertura: 'Abertura de ensaio.', leitura: true, vida: true, ebo: true, pergunta: 'qual meu odu e qual ebo fazer', oferta: 'Convite de ensaio.' });
+    const ordem = ['Abertura de ensaio.', 'O odù fala de viagem.', 'pela sua pergunta:** Porta de ensaio.', '(II I / II I / II I / II I)', '- **Folhas:** folha de ensaio.', '- Fala de ensaio.', '- **Saúde:** cuidado de ensaio.', 'aviso, não sentença', '**Ire:** viagem.', 'como está no livro: A mulher que fez ebó', 'nenhuma das três servia', 'Outros itans de Ọ̀yẹ̀kú Ogbè no livro:** O barco de ensaio', 'traz ainda:** Reza do odù.', 'Regra de ensaio.', 'Modo um.', 'Modo dois.', 'Convite de ensaio.', 'Para que você quer o ebó'].map((t) => texto.indexOf(t));
     expect(ordem.every((n, i) => n >= 0 && (!i || n > ordem[i - 1])), JSON.stringify(ordem)).toBe(true);
     expect(texto).not.toMatch(/iminente|ITAN 2|TRABALHOS 2|¶|Você teme/);
     expect(texto.endsWith('?')).toBe(true);
@@ -175,8 +175,21 @@ describe('O que é do livro sai do livro', () => {
     expect(mais).toContain('Palavra de ensaio.');
     expect(mais).not.toContain(blocoDaConsulta(livro, odu));
   });
-  it('diz a quem escreve o que o site já escreve', () => {
+  it('fora do jogo feito, nada do que o modelo escreve chega à pessoa: ele só aponta os números', () => {
+    const invencao = 'O livro manda uma oferenda que não existe.\n[[PONTOS DA CONSULTA 2]]\n[[TRABALHOS 2]]\n[[ITAN 2]]';
+    const texto = montarOdu(invencao, livro, odu, { frase: 'Frase de ensaio.', leitura: true, vida: true, ebo: true, pergunta: 'qual meu odu e qual ebo fazer' });
+    expect(texto).not.toMatch(/não existe|\[\[/);
+    for (const t of ['Frase de ensaio.', 'repare nisto que Ọ̀yẹ̀kú Ogbè diz:**\n- **Saúde:** cuidado de ensaio.', 'pela sua pergunta:** Porta de ensaio.', 'como está no livro: A mulher']) expect(texto).toContain(t);
     const molde = moldeDoOdu(livro, odu, { leitura: true, ebo: true, pergunta: 'qual ebó fazer' });
+    for (const t of ['VOCÊ NÃO ESCREVE TEXTO', '2. Saúde: cuidado de ensaio.', '2. Porta de ensaio: Modo dois.', '1. O barco de ensaio']) expect(molde).toContain(t);
+  });
+  it('itan, trabalho ou reza pelo nome saem do livro sem chamar o modelo', () => {
+    expect(dispensaEscolha(livro, odu, { leitura: true, pergunta: `itan O barco de ensaio ${odu}` })).toBe(true);
+    expect(dispensaEscolha(livro, odu, { leitura: true, pergunta: `reza ${odu}` })).toBe(true);
+    expect(dispensaEscolha(livro, odu, { leitura: true, ebo: true, vida: true, pergunta: 'qual meu odu e qual ebo' })).toBe(false);
+  });
+  it('diz a quem escreve o que o site já escreve', () => {
+    const molde = moldeDoOdu(livro, odu, { livre: true, leitura: true, ebo: true, pergunta: 'qual ebó fazer' });
     for (const t of ['um itan inteiro', 'todos os trabalhos', '1. O barco de ensaio', 'TRABALHOS: 1. Paz de ensaio | 2. Porta de ensaio', 'tudo o que Ọ̀yẹ̀kú Ogbè diz na consulta']) expect(molde).toContain(t);
   });
   it('no aprofundamento vale o odù da leitura, não o que um itan cita', () => {

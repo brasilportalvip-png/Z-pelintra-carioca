@@ -31,7 +31,7 @@ import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPerson
 import { requireBookContext, oracleBookQuestions, writingTime } from '../serverlib/services/bookContextService.js';
 import { CUIDADOS_DO_EBO, eboPeloNumero, ebosDoOdu, ebosPedidos, perguntasLivres, regraDoEbo, simples } from '../serverlib/services/bookSubjects.js';
 import { completarEbos, querTodosOsEbos } from '../serverlib/ebos.js';
-import { completarResumo, ENTRADAS_DO_ODU_DA_VIDA, escreverTrabalhos, FIEL_AO_ODU, mesaDoOduDaVida, oduDaVida, pedeOduDaVida, pedeTrabalho, REGRA_DO_OPELE, REGRA_DOS_TRABALHOS } from '../serverlib/odu.js';
+import { completarResumo, ENTRADAS_DO_ODU_DA_VIDA, escreverPreceitos, escreverTrabalhos, FIEL_AO_ODU, mesaDoOduDaVida, oduDaVida, pedeOduDaVida, pedeTrabalho, REGRA_DO_OPELE, REGRA_DOS_TRABALHOS } from '../serverlib/odu.js';
 import { firestore } from '../serverlib/_firebaseAdmin.js';
 import { falangeContext, mentionedFalange } from '../serverlib/services/falangeService.js';
 import { findFalange } from '../src/data/falange.js';
@@ -333,7 +333,7 @@ ${speaker ? '' : `${siteGuideText({ credits: debitResult.newBalance, books: awai
       temporal,
       intent,
       rawOracleResult,
-      temperature: odu ? 0.4 : 0.8,
+      temperature: odu ? 0.2 : 0.8,
       maxTokens: odu ? 4500 : 1800,
       globalTimeoutMs: writingTime(bookStart),
       correlationId,
@@ -346,6 +346,7 @@ ${speaker ? '' : `${siteGuideText({ credits: debitResult.newBalance, books: awai
 
     if (askedOdu?.raw.buzios && querTodosOsEbos(message)) geminiResult.text = completarEbos(geminiResult.text, bookContext, askedOdu.raw.buzios.openCount);
     if (odu) geminiResult.text = completarResumo(geminiResult.text, bookContext, odu);
+    if (odu && meuOdu) geminiResult.text = escreverPreceitos(geminiResult.text, bookContext, odu, querTrabalhos);
     if (odu && querTrabalhos) geminiResult.text = escreverTrabalhos(geminiResult.text, bookContext, odu, message);
 
     // Persist reading record for both initial oracle question AND paid follow-up

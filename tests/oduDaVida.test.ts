@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { firestore as banco } from '../serverlib/_firebaseAdmin.js';
-import { completarResumo, escreverTrabalhos, oduDaVida, pedeTrabalho, mesaDoOduDaVida, pedeOduDaVida, trabalhosDoCapitulo } from '../serverlib/odu.js';
+import { completarResumo, escreverPreceitos, escreverTrabalhos, oduDaVida, pedeTrabalho, mesaDoOduDaVida, pedeOduDaVida, trabalhosDoCapitulo } from '../serverlib/odu.js';
 import { oduDasMaos } from '../src/oraculos/omoOdu.js';
 import { ifaOdu } from '../src/oraculos/ifaEngine.js';
 import { getBookContext, oracleBookQuestions } from '../serverlib/services/bookContextService.js';
@@ -94,6 +94,21 @@ describe('O capítulo do odù chega inteiro', () => {
     for (const t of ['Explicação de ensaio:', 'Modo um.', 'Modo dois.', 'Èṣù Fulano. Para receber um deles inteiro']) expect(todos).toContain(t);
     for (const t of ['Carga de ensaio', 'vizinho']) expect(todos).not.toContain(t);
     expect(escreverTrabalhos('Certo.', livro, 'Ọ̀yẹ̀kú Ogbè', 'trabalho Exu Fulano Oyeku Ogbe')).toContain('Carga de ensaio.');
+  });
+  it('escreve os preceitos do odù da vida com as palavras do livro, sem repetir os do vizinho', () => {
+    const linha = (cap: string, secao: string, texto: string) => `1. [Livro | ${cap} › ${secao} | p. 1]: "${texto}"`;
+    const livro = [
+      linha('Ọ̀yẹ̀kú Ogbè (x)', '5. Preceitos', '• O awo de ensaio não come. • Regra dois; e mais. Código de ética do awo neste odù: respeito.'),
+      linha('Ọ̀yẹ̀kú Méjì (y)', '5. Preceitos', '• Regra do vizinho.'),
+      linha('Ọ̀yẹ̀kú Ogbè (x)', '4. O que Ọ̀yẹ̀kú Ogbè diz na consulta', '• Para a mulher: tem um parasita de ensaio.'),
+      linha('Ọ̀yẹ̀kú Ogbè (x)', '7. Resumo para a leitura', '• Ire: viagem. • Osogbo: feitiçaria e maus sonhos, esterilidade por parasita. • Conselho central: esperar.'),
+    ].join('\n');
+    const texto = escreverPreceitos('Fala.\n\nQuer?', livro, 'Ọ̀yẹ̀kú Ogbè');
+    expect(texto).toMatch(/\n- O awo de ensaio não come\.\n- Regra dois; e mais\.\n- Código de ética do awo neste odù: respeito\.\n\nQuer\?$/);
+    expect(texto).not.toContain('vizinho');
+    expect(escreverPreceitos('Fala.', livro, 'Ogbè Òdí')).toBe('Fala.');
+    const resumo = completarResumo('Fala de viagem, feitiçaria e pesadelos.', livro, 'Ọ̀yẹ̀kú Ogbè');
+    expect(resumo).toContain('sentença: esterilidade por parasita (na mulher).');
   });
   it('sabe quando é trabalho do odù e quando é emprego ou reza', () => {
     for (const f of ['qual ebó fazer?', 'trabalho Paz na casa Osa Meji', 'me ensina o trabalho paz na casa', 'que banho eu tomo?']) expect(pedeTrabalho(f), f).toBe(true);

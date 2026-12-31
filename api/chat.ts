@@ -30,6 +30,7 @@ import {
 import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPersona.js';
 import { requireBookContext, oracleBookQuestions, writingTime } from '../serverlib/services/bookContextService.js';
 import { CUIDADOS_DO_EBO, eboPeloNumero, ebosDoOdu, ebosPedidos, perguntasLivres, regraDoEbo, simples } from '../serverlib/services/bookSubjects.js';
+import { completarEbos, querTodosOsEbos } from '../serverlib/ebos.js';
 import { falangeContext, mentionedFalange } from '../serverlib/services/falangeService.js';
 import { findFalange } from '../src/data/falange.js';
 import { siteGuideText, siteHelp } from '../src/data/siteGuide.js';
@@ -333,6 +334,8 @@ ${speaker ? '' : `${siteGuideText({ credits: debitResult.newBalance, books: awai
     if (!geminiResult.text || geminiResult.modelUsed === 'all_models_failed' || geminiResult.modelUsed === 'offline-local-simulator') {
       throw new Error('AI_GENERATION_FAILED');
     }
+
+    if (askedOdu?.raw.buzios && querTodosOsEbos(message)) geminiResult.text = completarEbos(geminiResult.text, bookContext, askedOdu.raw.buzios.openCount);
 
     // Persist reading record for both initial oracle question AND paid follow-up
     const chatReadingId = `read_chat_${crypto.randomUUID()}`;

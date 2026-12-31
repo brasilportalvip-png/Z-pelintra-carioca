@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { firestore as banco } from '../serverlib/_firebaseAdmin.js';
-import { completarResumo, escreverPreceitos, escreverTrabalhos, oduDaVida, pedeTrabalho, mesaDoOduDaVida, pedeOduDaVida, trabalhosDoCapitulo } from '../serverlib/odu.js';
+import { blocoDoResumo, escreverPreceitos, escreverTrabalhos, itansDoCapitulo, moldeDoOdu, montarOdu, oduDaVida, pedeTrabalho, mesaDoOduDaVida, pedeOduDaVida, trabalhosDoCapitulo } from '../serverlib/odu.js';
 import { oduDasMaos } from '../src/oraculos/omoOdu.js';
+import { namedOdu, primeiroOdu } from '../src/oraculos/chatOracle.js';
 import { ifaOdu } from '../src/oraculos/ifaEngine.js';
 import { getBookContext, oracleBookQuestions } from '../serverlib/services/bookContextService.js';
 import * as cloud from '../serverlib/services/ragCloud.js';
@@ -39,8 +40,10 @@ describe('O odù da vida', () => {
     expect((await banco.collection('users').doc(uid).get()).data().credits).toBe(9);
   });
   it('conta as oito mãos, os quatro pontos e diz quem confirma', () => {
-    const { regra } = mesaDoOduDaVida({ odu: { maos: [3, 6, 8, 7, 9, 13, 15, 2], pontos: [8, 11, 1, 5], em: '2026-12-31T13:00:00Z' }, novo: false }, 'America/Sao_Paulo');
+    const { regra, abertura } = mesaDoOduDaVida({ odu: { maos: [3, 6, 8, 7, 9, 13, 15, 2], pontos: [8, 11, 1, 5], em: '2026-12-31T13:00:00Z' }, novo: false }, 'America/Sao_Paulo');
     for (const t of ['Ìká Òdí', '3, 6, 8, 7, 9, 13, 15, 2', '31/12/2026', 'Ìsẹ̀fá', 'ligado a Exu e a Egún']) expect(regra).toContain(t);
+    // Isto o site escreve: ninguém precisa copiar número.
+    for (const t of ['Ìká Òdí', '31/12/2026', 'Ìsẹ̀fá']) expect(abertura).toContain(t);
   });
 });
 
@@ -72,14 +75,9 @@ describe('O capítulo do odù chega inteiro', () => {
     expect(um).not.toContain('Modo de ensaio um.');
     expect(um).toContain('O livro traz ainda em Ọ̀yẹ̀kú Ogbè:** Pó para conseguir coisas boas; Para agradar Ọ̀ṣun');
   });
-  it('avisa do perigo que o trabalho tem e completa o ire e o osogbo que faltaram', () => {
+  it('avisa do perigo que o trabalho tem', () => {
     const linha = (secao: string, texto: string) => `1. [Livro | Ọ̀yẹ̀kú Ogbè (x) › ${secao} | p. 1]: "${texto}"`;
     expect(escreverTrabalhos('Certo.', linha('6. Trabalhos', '1. Lamparina. Azougue e pólvora no pavio. 2. Garrafada. Tomam-se três doses.'), 'Ọ̀yẹ̀kú Ogbè')).toMatch(/Cuidado:\*\* Pólvora[\s\S]*mercúrio[\s\S]*médico/);
-    const resumo = linha('7. Resumo para a leitura', '• Ire: viagem, casa própria. • Osogbo: prisão, comida enfeitiçada, traição. • Conselho central: esperar.');
-    const texto = completarResumo('Fala de viagem, da casa própria e de traição.\n\nPara que você quer o ebó?', resumo, 'Ọ̀yẹ̀kú Ogbè');
-    expect(texto).toContain('sentença: prisão; comida enfeitiçada.');
-    expect(texto).not.toContain('No ire');
-    expect(texto.endsWith('Para que você quer o ebó?')).toBe(true);
   });
   it('não perde a explicação de antes do número, o subtítulo solto nem o Èṣù do odù', () => {
     const linha = (cap: string, secao: string, texto: string) => `1. [Livro | ${cap} › ${secao} | p. 1]: "${texto}"`;
@@ -107,8 +105,9 @@ describe('O capítulo do odù chega inteiro', () => {
     expect(texto).toMatch(/\n- O awo de ensaio não come\.\n- Regra dois; e mais\.\n- Código de ética do awo neste odù: respeito\.\n\nQuer\?$/);
     expect(texto).not.toContain('vizinho');
     expect(escreverPreceitos('Fala.', livro, 'Ogbè Òdí')).toBe('Fala.');
-    const resumo = completarResumo('Fala de viagem, feitiçaria e pesadelos.', livro, 'Ọ̀yẹ̀kú Ogbè');
-    expect(resumo).toContain('sentença: esterilidade por parasita (na mulher).');
+    const resumo = blocoDoResumo(livro, 'Ọ̀yẹ̀kú Ogbè');
+    expect(resumo).toContain('- **Ire:** viagem.');
+    expect(resumo).toContain('sentença:** feitiçaria e maus sonhos, esterilidade por parasita (na mulher).');
   });
   it('sabe quando é trabalho do odù e quando é emprego ou reza', () => {
     for (const f of ['qual ebó fazer?', 'trabalho Paz na casa Osa Meji', 'me ensina o trabalho paz na casa', 'que banho eu tomo?']) expect(pedeTrabalho(f), f).toBe(true);
@@ -118,5 +117,48 @@ describe('O capítulo do odù chega inteiro', () => {
     const livro = await abrir({ baralhoCigano: { cards: [{ card: { number: 4, name: 'A Casa' } }] } });
     expect(livro).toContain('Sentido de ensaio da casa');
     expect(livro).not.toContain('ensaio da raposa');
+  });
+});
+
+describe('O que é do livro sai do livro', () => {
+  const linha = (secao: string, texto: string) => `1. [Livro | Ọ̀yẹ̀kú Ogbè (x) › ${secao} | p. 1]: "${texto}"`;
+  const livro = [
+    linha('2. O que Ọ̀yẹ̀kú Ogbè diz na consulta', '• Fala de ensaio.'),
+    linha('3. Itans de Ọ̀yẹ̀kú Ogbè', 'O barco de ensaio. Aqui um homem de ensaio foi viajar. ¶ Ele voltou com ¶ duas canoas de ensaio, e fez a festa que tinha prometido ao pai, com toda a gente da aldeia de ensaio reunida. ¶ A mulher que fez ebó com Ogbè Òdí. Aqui uma mulher de ensaio foi ao mercado e comprou três coisas de ensaio, e nenhuma das três servia para o que ela queria fazer em casa naquele dia de festa de ensaio.'),
+    linha('5. Preceitos', '• Regra de ensaio.'),
+    linha('6. Trabalhos', '1. Paz de ensaio. Modo um. 2. Porta de ensaio. Modo dois.'),
+    linha('7. Resumo para a leitura', '• Ire: viagem. • Osogbo: prisão. • Conselho central: esperar.'),
+  ].join('\n');
+  const odu = 'Ọ̀yẹ̀kú Ogbè';
+  it('separa os itans pelo nome e não corta a história na virada da página', () => {
+    const [barco, mulher] = itansDoCapitulo(livro, odu);
+    expect(barco.titulo).toBe('O barco de ensaio');
+    expect(barco.texto).toContain('Ele voltou com duas canoas de ensaio');
+    expect(mulher.titulo).toBe('A mulher que fez ebó com Ogbè Òdí');
+  });
+  it('monta a resposta inteira na ordem, sem frase de susto e com a pergunta no fim', () => {
+    const fala = 'O perigo é iminente. O odù fala de viagem.\n\nVocê teme o quê?\n\n[[ITAN 2]]';
+    const texto = montarOdu(fala, livro, odu, { abertura: 'Abertura de ensaio.', leitura: true, vida: true, ebo: true, pergunta: 'qual meu odu e qual ebo fazer' });
+    const ordem = ['Abertura de ensaio.', 'O odù fala de viagem.', '**Ire:** viagem.', 'como está no livro: A mulher que fez ebó', 'nenhuma das três servia', 'Outros itans de Ọ̀yẹ̀kú Ogbè no livro:** O barco de ensaio', 'Regra de ensaio.', 'Modo um.', 'Modo dois.', 'Para que você quer o ebó'].map((t) => texto.indexOf(t));
+    expect(ordem.every((n, i) => n >= 0 && (!i || n > ordem[i - 1])), JSON.stringify(ordem)).toBe(true);
+    expect(texto).not.toMatch(/iminente|ITAN 2|¶|Você teme/);
+    expect(texto.endsWith('?')).toBe(true);
+  });
+  it('sem número de itan, ou com número que não existe, o itan sai do mesmo jeito', () => {
+    for (const fim of ['', '\n\n[[ITAN 9]]']) expect(montarOdu(`Fala de barco.${fim}`, livro, odu, { leitura: true })).toMatch(/Itan de Ọ̀yẹ̀kú Ogbè, como está no livro: O barco/);
+  });
+  it('itan pedido pelo nome vem inteiro, mesmo com ebó ou outro odù no nome', () => {
+    const pergunta = 'itan A mulher que fez ebó com Ogbè Òdí, Ọ̀yẹ̀kú Ogbè';
+    expect(namedOdu(pergunta)?.name).toBe(odu);
+    const texto = montarOdu('Certo.', livro, odu, { ebo: pedeTrabalho(pergunta), pergunta });
+    expect(texto).toContain('nenhuma das três servia');
+    expect(texto).not.toContain('Modo um.');
+  });
+  it('diz a quem escreve o que o site já escreve', () => {
+    const molde = moldeDoOdu(livro, odu, { leitura: true, ebo: true, pergunta: 'qual ebó fazer' });
+    for (const t of ['um itan inteiro', 'todos os trabalhos', '1. O barco de ensaio', 'NOMES: Paz de ensaio; Porta de ensaio']) expect(molde).toContain(t);
+  });
+  it('no aprofundamento vale o odù da leitura, não o que um itan cita', () => {
+    expect(primeiroOdu('Seu odù é Ọ̀sá Méjì. Outros itans falam de Èjì Ogbè e de Ogbè Òdí.')?.name).toBe('Ọ̀sá Méjì');
   });
 });

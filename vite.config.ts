@@ -65,7 +65,7 @@ export default defineConfig(() => {
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,jpg,svg,woff,woff2}'],
           // Leitor de PDF: só o administrador usa, não precisa ir para todo visitante.
-          globIgnores: ['**/pdf.worker-*.js', '**/pdfReader-*.js', 'guia/**', 'guia.html', 'guia.css', 'og.jpg', 'livro-*.jpg', 'image/**'],
+          globIgnores: ['**/pdf.worker-*.js', '**/pdfReader-*.js', 'guia/**', 'guia.html', 'guia.css', 'og.jpg', '**/*-cyrillic-*.woff*', '**/*-vietnamese-*.woff*', '**/*.woff', 'livro-*.jpg', 'image/**'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           // Com internet, a página vem sempre do servidor: mudou o site, aparece na hora.
           // Sem internet (ou lenta demais), abre a que está guardada no aparelho.

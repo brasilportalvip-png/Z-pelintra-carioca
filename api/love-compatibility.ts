@@ -3,6 +3,8 @@ import crypto from 'crypto';
 import { requireAuth, type AuthenticatedRequest } from '../serverlib/middleware/auth.js';
 import { debitCredits, getUserCredits, refundCredits } from '../serverlib/services/creditService.js';
 import { executeGeminiWithFallback } from '../serverlib/services/geminiService.js';
+import { moldeDaFala, montarFala, type PedidoDaFala } from '../serverlib/fala.js';
+import { pecasDaMesa } from '../serverlib/pecas.js';
 import { getTemporalContext } from '../src/oraculos/temporalEngine.js';
 import { classifyIntent } from '../src/oraculos/intentClassifier.js';
 import { calculateLoveSynastry, type LoveSynastryReport } from '../src/oraculos/loveSynastryEngine.js';
@@ -176,6 +178,16 @@ if (opCheck.status === 'processing') {
     correlationId
   ).catch(() => { bookFailed = true; return ''; });
 
+  // As cartas, os signos e os números dos dois: o que o livro diz deles quem escreve é o site.
+  const dosDois = [synastryReport.person1, synastryReport.person2];
+  const daFala: PedidoDaFala = {
+    modo: 'jogo', pergunta: `amor entre ${user.fullName} e ${fullName2}`,
+    pecas: [
+      ...pecasDaMesa({ tarotSpread: synastryReport.tarotSpread }),
+      ...signs.map((s) => ({ titulo: `Sol em ${s}`, nomes: [s] })),
+      ...[...new Set(dosDois.map((p) => p.numerology.lifePathNumber))].map((n) => ({ titulo: `Caminho de vida: ${n}`, nomes: ['Caminho de Vida'] })),
+    ],
+  };
   // 5. Structure AI Prompt respecting official reading order
   const systemInstruction = `
 ${personalidadeZePelintraSuprema('Zé Pelintra Carioca')}
@@ -193,7 +205,7 @@ DIRETRIZES:
 - Não dê garantias cegas nem prometa retorno garantido. Respeite sempre o livre-arbítrio.
 - Não invente outras cartas de Tarot; fale estritamente sobre as cartas sorteadas acima.
 - Desenvolva a interpretação com profundidade, entre 700 e 2.800 caracteres, em português natural.
-${bookContext}
+${bookContext}${moldeDaFala(bookContext, daFala)}
 `.trim();
 
   const userPrompt = `Realize a leitura completa da sinastria sagrada entre ${user.fullName} e ${fullName2}.`;
@@ -223,7 +235,7 @@ ${bookContext}
           synastryReport,
         },
       },
-      temperature: 0.75,
+      temperature: 0.6,
       maxTokens: 2000,
       globalTimeoutMs: writingTime(bookStart),
       correlationId,
@@ -250,6 +262,8 @@ ${bookContext}
       newCreditsBalance: refundRes?.newBalance ?? user.credits,
     });
   }
+
+  geminiResult.text = montarFala(geminiResult.text, bookContext, daFala);
 
   // 8. Persist Oracle Reading Record
   const readingRecord: OracleReadingRecord = {

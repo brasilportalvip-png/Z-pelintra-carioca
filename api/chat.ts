@@ -29,8 +29,10 @@ import {
 } from '../serverlib/services/spiritualProfileService.js';
 import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPersona.js';
 import { requireBookContext, oracleBookQuestions, writingTime } from '../serverlib/services/bookContextService.js';
-import { CUIDADOS_DO_EBO, eboPeloNumero, ebosDoOdu, ebosPedidos, perguntasLivres, regraDoEbo, simples } from '../serverlib/services/bookSubjects.js';
-import { completarEbos, querTodosOsEbos } from '../serverlib/ebos.js';
+import { CUIDADOS_DO_EBO, eboPeloNumero, ebosDoOdu, ebosPedidos, PEDE_ENSINO, PEDE_RECEITA, perguntasLivres, regraDoEbo, simples } from '../serverlib/services/bookSubjects.js';
+import { querTodosOsEbos } from '../serverlib/ebos.js';
+import { ebosInteiros, limparFala, moldeDaFala, montarFala, type PedidoDaFala } from '../serverlib/fala.js';
+import { pecasDaMesa } from '../serverlib/pecas.js';
 import { continuaOdu, dispensaEscolha, ENTRADAS_DO_ODU_DA_VIDA, FIEL_AO_ODU, mesaDoOduDaVida, moldeDoOdu, montarOdu, oduDaVida, pedeOduDaVida, pedeTrabalho, REGRA_DO_OPELE, type PedidoDoOdu } from '../serverlib/odu.js';
 import { firestore } from '../serverlib/_firebaseAdmin.js';
 import { falangeContext, mentionedFalange } from '../serverlib/services/falangeService.js';
@@ -317,6 +319,16 @@ try {
 
   // O que é do odù e do livro sai do site, palavra por palavra; quem escreve só liga isso à pessoa.
   const doOdu: PedidoDoOdu = { livre: Boolean(draw && !meuOdu) || Boolean(askedOdu?.raw.buzios && querTodosOsEbos(message)), abertura: meuOdu?.abertura || askedOdu?.contaDita, leitura: !(askedOdu && querTrabalhos), vida: Boolean(meuOdu), ebo: querTrabalhos, pergunta: message };
+  const pecas = draw && !meuOdu ? pecasDaMesa(draw.raw) : [];
+  const listaDoOdu = askedOdu?.raw.buzios && querTodosOsEbos(message) ? askedOdu.raw.buzios.openCount : undefined;
+  // Fora do odù é igual: receita e "o livro diz" quem escreve é o site; ele lê a vida da pessoa.
+  const f = simples(message);
+  const daFala: PedidoDaFala | undefined = odu || listaDoOdu || speaker ? undefined : {
+    modo: askedEbos.length || (PEDE_RECEITA.test(f) && !/\b(jog|lanc|tir[ae]|consult|cartas?|taro)\w*/.test(f)) ? 'receita' : askedOdu || PEDE_ENSINO.test(f) || /\bsonh(ei|o|ar|ando)\b/.test(f) ? 'ensino' : draw ? 'jogo' : 'vida',
+    pergunta: message, pecas, ebos: askedEbos,
+    acolher: /\b(morreu|faleceu|perdi (meu|minha)|luto|velorio|cancer|doente|doenca|hospital|depress\w+)\b/.test(f),
+  };
+  const contexto = `${message} ${pecas.map((x) => `${x.titulo} ${x.nomes.join(' ')}`).join(' ')}`;
   const systemInstruction = `
 ${personalidadeZePelintraSuprema(activeName)}
 
@@ -326,19 +338,20 @@ Saudação apropriada ao horário: "${temporal.greeting}".
 Desenvolva a resposta com naturalidade e profundidade (${odu ? 'no tamanho dito no fim destas instruções' : 'entre 700 e 2.800 caracteres'}), em português brasileiro natural, sem cortar no meio.
 ${repetition.isRepeatedQuestion ? `Nota de repetição: ${repetition.adviceGuidance}` : ''}
 
-${speaker ? '' : `${siteGuideText({ credits: debitResult.newBalance, books: await houseBooks() })}\n\n`}${spiritualContext.systemContext}${buildRecentConversation(history)}${entityContext}${bookContext}${odu ? moldeDoOdu(bookContext, odu, doOdu) : ''}
+${speaker ? '' : `${siteGuideText({ credits: debitResult.newBalance, books: await houseBooks() })}\n\n`}${spiritualContext.systemContext}${buildRecentConversation(history)}${entityContext}${bookContext}${odu ? moldeDoOdu(bookContext, odu, doOdu) : daFala ? moldeDaFala(bookContext, daFala) : ''}
 `.trim();
 
   
     // Itan, trabalho ou reza pedidos pelo nome: o livro já é a resposta.
-    const geminiResult = odu && dispensaEscolha(bookContext, odu, doOdu) ? { text: ' ', modelUsed: 'livro', fallbackLevel: 0 } as Awaited<ReturnType<typeof executeGeminiWithFallback>> : await executeGeminiWithFallback({
+    const pronto = Boolean(listaDoOdu) || Boolean(odu && dispensaEscolha(bookContext, odu, doOdu)) || Boolean(askedEbos.length && daFala && montarFala('', bookContext, daFala).startsWith('**'));
+    const geminiResult = pronto ? { text: ' ', modelUsed: 'livro', fallbackLevel: 0 } as Awaited<ReturnType<typeof executeGeminiWithFallback>> : await executeGeminiWithFallback({
       systemInstruction,
       userPrompt: message,
       natalData,
       temporal,
       intent,
       rawOracleResult,
-      temperature: odu ? 0.2 : 0.8,
+      temperature: odu || daFala?.modo === 'receita' ? 0.2 : 0.6,
       maxTokens: odu ? 4500 : 1800,
       globalTimeoutMs: writingTime(bookStart),
       correlationId,
@@ -349,8 +362,11 @@ ${speaker ? '' : `${siteGuideText({ credits: debitResult.newBalance, books: awai
       throw new Error('AI_GENERATION_FAILED');
     }
 
-    if (askedOdu?.raw.buzios && querTodosOsEbos(message)) geminiResult.text = completarEbos(geminiResult.text, bookContext, askedOdu.raw.buzios.openCount);
-    if (odu) geminiResult.text = montarOdu(geminiResult.text, bookContext, odu, doOdu);
+    if (listaDoOdu) geminiResult.text = ebosInteiros(bookContext, listaDoOdu);
+    if (odu) geminiResult.text = montarOdu(doOdu.livre && !listaDoOdu ? limparFala(geminiResult.text, bookContext, contexto) : geminiResult.text, bookContext, odu, doOdu);
+    else if (daFala) geminiResult.text = montarFala(geminiResult.text, bookContext, daFala);
+    else if (speaker) geminiResult.text = limparFala(geminiResult.text, `${entityContext} ${bookContext}`, message);
+    if (!geminiResult.text.trim()) throw new Error('AI_GENERATION_FAILED');
 
     // Persist reading record for both initial oracle question AND paid follow-up
     const chatReadingId = `read_chat_${crypto.randomUUID()}`;

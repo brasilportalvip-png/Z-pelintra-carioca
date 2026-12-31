@@ -31,6 +31,8 @@ import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPerson
 import { requireBookContext, oracleBookQuestions, writingTime } from '../serverlib/services/bookContextService.js';
 import { CUIDADOS_DO_EBO, eboPeloNumero, ebosDoOdu, ebosPedidos, perguntasLivres, regraDoEbo, simples } from '../serverlib/services/bookSubjects.js';
 import { completarEbos, querTodosOsEbos } from '../serverlib/ebos.js';
+import { completarTrabalhos, ENTRADAS_DO_ODU_DA_VIDA, mesaDoOduDaVida, oduDaVida, pedeOduDaVida, REGRA_DO_OPELE } from '../serverlib/odu.js';
+import { firestore } from '../serverlib/_firebaseAdmin.js';
 import { falangeContext, mentionedFalange } from '../serverlib/services/falangeService.js';
 import { findFalange } from '../src/data/falange.js';
 import { siteGuideText, siteHelp } from '../src/data/siteGuide.js';
@@ -266,12 +268,18 @@ try {
   // Ebó pedido pelo número do livro também não é jogo: vai direto a ele.
   const askedEbos = !speaker && !/\b(jog|lanc|tir[ae]|consult)\w*/.test(simples(message)) ? ebosPedidos(message) : [];
   const askedOdu = messageType === 'ORACLE_QUESTION' && !speaker && !askedEbos.length ? namedOdu(message) : undefined;
-  const draw: ChatDraw | undefined = messageType === 'ORACLE_QUESTION' && !askedOdu && !askedEbos.length && !speaker ? drawForChat(message, natalData, userTimezone) : undefined;
+  // "Qual meu odù verdadeiro?": oito mãos de búzios, uma vez só, guardadas na conta.
+  const meuOdu = !speaker && !askedEbos.length && !namedOdu(message) && pedeOduDaVida(message) ? mesaDoOduDaVida(await oduDaVida(firestore, user.uid), userTimezone) : undefined;
+  const draw: ChatDraw | undefined = meuOdu ? { type: 'ifa_256', raw: { ifa: meuOdu.ifa }, label: meuOdu.ifa.name } : messageType === 'ORACLE_QUESTION' && !askedOdu && !askedEbos.length && !speaker ? drawForChat(message, natalData, userTimezone) : undefined;
   const rawOracleResult: any = draw?.raw;
+  /** O odù de Ifá desta conversa: o que saiu ou o que ela citou. */
+  const odu: string | undefined = (draw?.raw.ifa || askedOdu?.raw.ifa)?.name;
   const drawRule = speaker
     ? `Quem dá este conselho é ${speaker.name}. Nenhum jogo foi feito: não diga que saiu carta, odù ou búzio. Fale de si só com o que está na ficha do livro, abaixo. Não invente história, reino, falange, ponto nem oferenda; o que a ficha não trouxer, não afirme. O conselho é para a vida da pessoa, no jeito desta entidade.`
+    : meuOdu
+    ? meuOdu.regra
     : draw
-    ? `O sistema realizou um sorteio ou cálculo digital REAL para esta pergunta (${draw.type}). Interprete EXATAMENTE o que saiu, abaixo. Não invente cartas, odùs ou resultados diferentes.\n${METHOD_NOTES[draw.type] || ''}`
+    ? `O sistema realizou um sorteio ou cálculo digital REAL para esta pergunta (${draw.type}). Interprete EXATAMENTE o que saiu, abaixo. Não invente cartas, odùs ou resultados diferentes.\n${METHOD_NOTES[draw.type] || ''}${draw.type === 'ifa_256' ? `\n${REGRA_DO_OPELE}` : ''}`
     : askedEbos.length
     ? `Nenhum jogo foi feito: não diga que saiu carta, odù ou búzio. ${regraDoEbo(askedEbos)}`
     : askedOdu
@@ -296,7 +304,7 @@ try {
     askedEbos.length
       ? [...askedEbos.map(eboPeloNumero), CUIDADOS_DO_EBO]
       : draw?.raw.ifa || draw?.raw.buzios || askedOdu
-      ? [...(askedOdu?.raw.buzios && /\b(ebos?|trabalhos?|oferendas?|despachos?)\b/.test(simples(message)) ? [ebosDoOdu(askedOdu.raw.buzios.openCount), CUIDADOS_DO_EBO] : []), ...oracleBookQuestions(askedOdu ? askedOdu.raw : rawOracleResult, message)]
+      ? [...(askedOdu?.raw.buzios && /\b(ebos?|trabalhos?|oferendas?|despachos?)\b/.test(simples(message)) ? [ebosDoOdu(askedOdu.raw.buzios.openCount), CUIDADOS_DO_EBO] : []), ...oracleBookQuestions(askedOdu ? askedOdu.raw : rawOracleResult, meuOdu ? '' : message), ...(meuOdu ? ENTRADAS_DO_ODU_DA_VIDA : [])]
       : [
           ...(speaker ? [{ query: `${speaker.name} Exu Pombagira ponto oferenda`, take: 5 }] : perguntasLivres(message)),
           ...oracleBookQuestions(rawOracleResult || previousResult || {}, ''),
@@ -310,7 +318,7 @@ ${personalidadeZePelintraSuprema(activeName)}
 REGRAS DESTA CONSULTA:
 ${drawRule}
 Saudação apropriada ao horário: "${temporal.greeting}".
-Desenvolva a resposta com naturalidade e profundidade (entre 700 e 2.800 caracteres), em português brasileiro natural, sem cortar no meio.
+Desenvolva a resposta com naturalidade e profundidade (${odu ? 'entre 2.500 e 6.000 caracteres, com o ebó inteiro quando ela pediu' : 'entre 700 e 2.800 caracteres'}), em português brasileiro natural, sem cortar no meio.
 ${repetition.isRepeatedQuestion ? `Nota de repetição: ${repetition.adviceGuidance}` : ''}
 
 ${speaker ? '' : `${siteGuideText({ credits: debitResult.newBalance, books: await houseBooks() })}\n\n`}${spiritualContext.systemContext}${buildRecentConversation(history)}${entityContext}${bookContext}
@@ -325,7 +333,7 @@ ${speaker ? '' : `${siteGuideText({ credits: debitResult.newBalance, books: awai
       intent,
       rawOracleResult,
       temperature: 0.8,
-      maxTokens: 1800,
+      maxTokens: odu ? 4500 : 1800,
       globalTimeoutMs: writingTime(bookStart),
       correlationId,
     });
@@ -336,6 +344,7 @@ ${speaker ? '' : `${siteGuideText({ credits: debitResult.newBalance, books: awai
     }
 
     if (askedOdu?.raw.buzios && querTodosOsEbos(message)) geminiResult.text = completarEbos(geminiResult.text, bookContext, askedOdu.raw.buzios.openCount);
+    if (odu && /\b(ebos?|trabalhos?|oferendas?|despachos?|banhos?)\b/.test(simples(message))) geminiResult.text = completarTrabalhos(geminiResult.text, bookContext, odu);
 
     // Persist reading record for both initial oracle question AND paid follow-up
     const chatReadingId = `read_chat_${crypto.randomUUID()}`;

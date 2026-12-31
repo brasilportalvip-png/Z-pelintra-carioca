@@ -31,7 +31,7 @@ import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPerson
 import { requireBookContext, oracleBookQuestions, writingTime } from '../serverlib/services/bookContextService.js';
 import { CUIDADOS_DO_EBO, eboPeloNumero, ebosDoOdu, ebosPedidos, perguntasLivres, regraDoEbo, simples } from '../serverlib/services/bookSubjects.js';
 import { completarEbos, querTodosOsEbos } from '../serverlib/ebos.js';
-import { ENTRADAS_DO_ODU_DA_VIDA, FIEL_AO_ODU, mesaDoOduDaVida, moldeDoOdu, montarOdu, oduDaVida, pedeOduDaVida, pedeTrabalho, REGRA_DO_OPELE, type PedidoDoOdu } from '../serverlib/odu.js';
+import { continuaOdu, ENTRADAS_DO_ODU_DA_VIDA, FIEL_AO_ODU, mesaDoOduDaVida, moldeDoOdu, montarOdu, oduDaVida, pedeOduDaVida, pedeTrabalho, REGRA_DO_OPELE, type PedidoDoOdu } from '../serverlib/odu.js';
 import { firestore } from '../serverlib/_firebaseAdmin.js';
 import { falangeContext, mentionedFalange } from '../serverlib/services/falangeService.js';
 import { findFalange } from '../src/data/falange.js';
@@ -124,7 +124,9 @@ export default async function handler(req: Request, res: Response) {
     });
   }
 
-  const { message, history, pomboGiraName, idempotencyKey, conversationId } = parseResult.data;
+  const { message: escrita, history, pomboGiraName, idempotencyKey, conversationId } = parseResult.data;
+  // "Inimigo", "Paz na casa": depois de uma resposta de odù, a pergunta é sobre aquele odù.
+  const message = findFalange(pomboGiraName) ? escrita : continuaOdu(escrita, (history || []).slice(-3).reverse().find((m) => m.role === 'model')?.text);
 
   // Antes de tudo: sofrimento grave não vira consulta, nem cobrança.
   if (isCrisisMessage(message)) {
@@ -358,7 +360,7 @@ ${speaker ? '' : `${siteGuideText({ credits: debitResult.newBalance, books: awai
       oracleType: draw?.type || (askedOdu || askedEbos.length ? 'odu' : 'tarot'),
       spreadType: speaker ? 'conselho_entidade' : messageType === 'ORACLE_FOLLOWUP' ? 'chat_followup' : askedOdu || askedEbos.length ? 'chat_odu' : draw?.type === 'tarot' ? 'uma_carta' : 'chat',
       ...(conversationId && { conversationId }),
-      question: message,
+      question: escrita,
       intent,
       natalSnapshot: natalData,
       rawResult: speaker ? { entity: speaker.name } : rawOracleResult || { followup: true, prompt: message },
@@ -376,7 +378,7 @@ ${speaker ? '' : `${siteGuideText({ credits: debitResult.newBalance, books: awai
     await recordSpiritualEvent({
       uid: user.uid,
       category: intent.primaryCategory,
-      summary: message.slice(0, 150),
+      summary: escrita.slice(0, 150),
     }).catch(() => {});
 
     const responsePayload = {

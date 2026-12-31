@@ -29,6 +29,13 @@ describe('O chat faz o jogo que a pessoa pediu', () => {
   });
 
   it('reconhece o odù citado pelo nome, com ou sem acento', () => {
+    // Pelo número: búzios abertos numeram o jogo e os ebós; "de ifá" usa a ordem de chegada.
+    for (const q of ['odu 7 o que diz e ebos para positivo', 'me fala do odu número 7', 'sete búzios abertos, o que quer dizer?']) {
+      expect(namedOdu(q)?.raw.buzios?.openCount, q).toBe(7);
+      expect(namedOdu(q)?.contagem, q).toContain('na ordem de chegada de Ifá, o 7º é');
+    }
+    expect(namedOdu('odu 7 de ifá')?.name).toBe('Ọ̀bàrà Méjì');
+    expect(namedOdu('me fala de um odu')).toBeUndefined();
     expect(namedOdu('o que Èjì Ogbè diz da saúde?')?.name).toBe('Èjì Ogbè');
     expect(namedOdu('fala de oyeku irosun')?.name).toBe('Ọ̀yẹ̀kú Ìrosùn');
     expect(namedOdu('o que é Obará nos búzios?')?.raw.buzios?.openCount).toBe(6);

@@ -31,7 +31,7 @@ import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPerson
 import { requireBookContext, oracleBookQuestions, writingTime } from '../serverlib/services/bookContextService.js';
 import { CUIDADOS_DO_EBO, eboPeloNumero, ebosDoOdu, ebosPedidos, perguntasLivres, regraDoEbo, simples } from '../serverlib/services/bookSubjects.js';
 import { completarEbos, querTodosOsEbos } from '../serverlib/ebos.js';
-import { continuaOdu, ENTRADAS_DO_ODU_DA_VIDA, FIEL_AO_ODU, mesaDoOduDaVida, moldeDoOdu, montarOdu, oduDaVida, pedeOduDaVida, pedeTrabalho, REGRA_DO_OPELE, type PedidoDoOdu } from '../serverlib/odu.js';
+import { continuaOdu, dispensaEscolha, ENTRADAS_DO_ODU_DA_VIDA, FIEL_AO_ODU, mesaDoOduDaVida, moldeDoOdu, montarOdu, oduDaVida, pedeOduDaVida, pedeTrabalho, REGRA_DO_OPELE, type PedidoDoOdu } from '../serverlib/odu.js';
 import { firestore } from '../serverlib/_firebaseAdmin.js';
 import { falangeContext, mentionedFalange } from '../serverlib/services/falangeService.js';
 import { findFalange } from '../src/data/falange.js';
@@ -316,7 +316,7 @@ try {
   );
 
   // O que é do odù e do livro sai do site, palavra por palavra; quem escreve só liga isso à pessoa.
-  const doOdu: PedidoDoOdu = { abertura: meuOdu?.abertura, leitura: !(askedOdu && querTrabalhos), vida: Boolean(meuOdu), ebo: querTrabalhos, pergunta: message };
+  const doOdu: PedidoDoOdu = { livre: Boolean(draw && !meuOdu) || Boolean(askedOdu?.raw.buzios && querTodosOsEbos(message)), abertura: meuOdu?.abertura || askedOdu?.contaDita, leitura: !(askedOdu && querTrabalhos), vida: Boolean(meuOdu), ebo: querTrabalhos, pergunta: message };
   const systemInstruction = `
 ${personalidadeZePelintraSuprema(activeName)}
 
@@ -330,7 +330,8 @@ ${speaker ? '' : `${siteGuideText({ credits: debitResult.newBalance, books: awai
 `.trim();
 
   
-    const geminiResult = await executeGeminiWithFallback({
+    // Itan, trabalho ou reza pedidos pelo nome: o livro já é a resposta.
+    const geminiResult = odu && dispensaEscolha(bookContext, odu, doOdu) ? { text: ' ', modelUsed: 'livro', fallbackLevel: 0 } as Awaited<ReturnType<typeof executeGeminiWithFallback>> : await executeGeminiWithFallback({
       systemInstruction,
       userPrompt: message,
       natalData,

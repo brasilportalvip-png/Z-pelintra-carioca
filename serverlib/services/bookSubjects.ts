@@ -69,6 +69,51 @@ export function perguntasDoOrixa(f: string): BookQuestion[] {
   return lista;
 }
 
+/** Os ebós deste odù no livro dos 666 ebós, um por um. */
+const TITULOS_DOS_ODUS = ['', 'Okanran Meji', 'Ejioko', 'Etaogundá', 'Irosun Meji', 'Oxe Meji', 'Obara Meji', 'Odi Meji', 'Ejionile', 'Osá Meji', 'Ofun Meji', 'Owónrin Meji', 'Ejilaxebora', 'Ejiologbon', 'Iká Meji', 'Obeogundá', 'Alafia'];
+export const ebosDoOdu = (abertos: number): BookQuestion => ({
+  query: `${abertos}º Odu ${TITULOS_DOS_ODUS[abertos]} para quê o que se faz um galo dois pombos preás dendê oferecidos passados no corpo despacha-se`,
+  names: [TITULOS_DOS_ODUS[abertos]],
+  // Os dezesseis capítulos vêm um atrás do outro: se a busca achar o vizinho, chega-se a este.
+  wholeSection: { chapter: new RegExp(`^${abertos}º Odu`, 'i'), start: /./, numero: abertos },
+  take: 6,
+});
+
+/** O livro numera 666 ebós, um odù depois do outro: aqui, o primeiro de cada odù (de 1 a 16 búzios). */
+const PRIMEIRO_EBO = [1, 45, 78, 121, 163, 200, 245, 282, 338, 378, 405, 440, 488, 531, 586, 631];
+const NAO_E_NUMERO_DE_EBO = '(?! (?:dias?|noites?|semanas?|meses|velas?|linhas?|folhas?|ervas?|encruzilhadas?|caminhos?|buzios|reais))';
+const EBO_COM_NUMERO = new RegExp(`\\bebos? (?:de |do |da )?(?:numeros? |num |n |no |nr )?((?:\\d{1,3}\\b${NAO_E_NUMERO_DE_EBO}(?: (?:e|ou) | )?)+)`);
+/** "E o 268?" depois da lista: só o número, sem mais assunto. */
+const SO_O_NUMERO = /^(?:(?:e|eu|quero|me|ensin[ae]r?|mostr[ae]|fal[ae]|expli(?:ca|que)|sobre|como|se|faz|do|de|da|o|a) )*(\d{2,3})(?: passo a passo)?$/;
+
+/** "Ebó 268", "me ensina o ebó número 256": os números que a pessoa pediu, até três. */
+export function ebosPedidos(message: string): number[] {
+  const f = simples(message).replace(/^((oi|ola|salve|bom dia|boa tarde|boa noite|meu|seu) )*ze( pelintra)?( carioca)? (?=\S)/, '').replace(/\b(\d{1,3})o\b/g, '$1');
+  const ditos = (EBO_COM_NUMERO.exec(f) || SO_O_NUMERO.exec(f))?.[1].match(/\d+/g) || [];
+  return [...new Set(ditos.map(Number))].filter((n) => n >= 1 && n <= 666).slice(0, 3);
+}
+
+const oduDoEbo = (n: number) => PRIMEIRO_EBO.filter((primeiro) => primeiro <= n).length;
+
+/** Vai direto ao ebó pelo número, no capítulo do odù dele. */
+export const eboPeloNumero = (n: number): BookQuestion => {
+  // O primeiro vem antes dos odùs, porque serve em qualquer um.
+  if (n === 1) return { query: 'Ebó 1 para adquirir sabedoria ler um bom livro introdução do caderno', names: ['Ebó 1'], wholeSection: { chapter: /^a introdu[cç][aã]o do caderno/i, start: /^eb[oó] 1\b/i }, take: 2 };
+  const capitulo = ebosDoOdu(oduDoEbo(n));
+  return { ...capitulo, wholeSection: { ...capitulo.wholeSection!, keep: new RegExp(`(^|\\n)\\s*${n}( \\([^)]*\\))? (—|[a-zà-ú])`) }, take: 2 };
+};
+
+export const regraDoEbo = (ns: number[]) =>
+  `A pessoa pediu ${ns.length > 1 ? 'os ebós' : 'o ebó'} pelo número do livro: ${ns.map((n) => `${n} (${n === 1 ? 'serve em qualquer odù' : `odù ${TITULOS_DOS_ODUS[oduDoEbo(n)]}`})`).join(', ')}. Ensine ${ns.length > 1 ? 'cada um' : 'esse ebó'} inteiro, como está no trecho que começa com esse número: para que serve, o material, como se faz e onde se entrega. O que o trecho não disser, diga que o livro não conta. Não troque por outro ebó.`;
+
+/** O que vai em todo ebó de odù, quem passa, a ordem, a entrega, o resguardo e os dias seguintes: a seção inteira. */
+export const CUIDADOS_DO_EBO: BookQuestion = {
+  query: 'O jogo de búzios os ebós de odù o que vai em todo ebó cuidados como se passa resguardo lugares de entrega',
+  names: ['Os ebós de odù'],
+  wholeSection: { chapter: /^o jogo de b[uú]zios \(I\)/i, start: /^os eb[oó]s de od[uù]/i },
+  take: 11,
+};
+
 /** O que procurar no livro para uma pergunta livre do chat. */
 export function perguntasLivres(message: string): BookQuestion[] {
   const f = simples(message);

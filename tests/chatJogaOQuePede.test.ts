@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import chat from '../api/chat.js';
 import { firestore } from '../serverlib/_firebaseAdmin.js';
+import { eboPeloNumero, ebosPedidos } from '../serverlib/services/bookSubjects.js';
 import * as gemini from '../serverlib/services/geminiService.js';
 import { isOtherOdu } from '../serverlib/services/bookContextService.js';
 import { drawForChat, namedOdu, requestedOracle } from '../src/oraculos/chatOracle.js';
@@ -83,10 +84,35 @@ describe('O chat faz o jogo que a pessoa pediu', () => {
       expect(raw).toBeUndefined();
       expect(prompt).toContain('Nenhum jogo foi feito');
     });
+    it('ebó pedido pelo número não abre jogo', async () => {
+      for (const h of [[], [{ role: 'model', text: 'Ebó 268: atrair prosperidade.' }]]) {
+        await ask('ebó 268 passo a passo', `j${Math.random()}`, h);
+        expect(raw).toBeUndefined();
+        expect(prompt).toContain('268 (odù Odi Meji)');
+      }
+    });
     it('continuar falando desse odù não faz jogo novo', async () => {
       const r = await ask('e qual o ebó desse odù?', `j${Math.random()}`, [{ role: 'model', text: 'Saiu Òdí Méjì.' }]);
       expect(r.messageType).toBe('ORACLE_FOLLOWUP');
       expect(raw).toBeUndefined();
     });
+  });
+});
+
+describe('Ebó pelo número do livro', () => {
+  it('abre aquele ebó', () => {
+    expect(ebosPedidos('ebó 268')).toEqual([268]);
+    expect(ebosPedidos('me ensina os ebós 256, 268 e 271')).toEqual([256, 268, 271]);
+    for (const q of ['e o 268?', '268', 'me ensina o 268']) expect(ebosPedidos(q)).toEqual([268]);
+    for (const q of ['tenho 268 reais, compro?', 'nasci em 78, e agora?']) expect(ebosPedidos(q)).toEqual([]);
+    expect(ebosPedidos('como faz o ebó número 280 passo a passo?')).toEqual([280]);
+    for (const q of ['ebó de 7 dias', 'ebó 7 velas', 'ebó com 2 pombos', 'ebó 700', 'qual ebó para dinheiro?']) expect(ebosPedidos(q)).toEqual([]);
+    for (const [n, odu] of [[2, 1], [45, 2], [77, 2], [78, 3], [281, 7], [282, 8], [666, 16]]) {
+      const s = eboPeloNumero(n).wholeSection!;
+      expect(s.chapter.test(`${odu}º Odu: x`)).toBe(true);
+      expect(s.keep!.test(`Nº — Para quê | O que se faz\n${n} — sorte | um galo`)).toBe(true);
+      expect(!s.keep!.test(`${n}0 — sorte | um galo\n1${n} — outra`)).toBe(true);
+    }
+    expect(eboPeloNumero(1).wholeSection!.start.test('Ebó 1: para adquirir sabedoria')).toBe(true);
   });
 });

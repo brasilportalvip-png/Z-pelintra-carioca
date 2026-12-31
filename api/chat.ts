@@ -31,7 +31,7 @@ import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPerson
 import { requireBookContext, oracleBookQuestions, writingTime } from '../serverlib/services/bookContextService.js';
 import { CUIDADOS_DO_EBO, eboPeloNumero, ebosDoOdu, ebosPedidos, perguntasLivres, regraDoEbo, simples } from '../serverlib/services/bookSubjects.js';
 import { completarEbos, querTodosOsEbos } from '../serverlib/ebos.js';
-import { completarTrabalhos, ENTRADAS_DO_ODU_DA_VIDA, mesaDoOduDaVida, oduDaVida, pedeOduDaVida, REGRA_DO_OPELE } from '../serverlib/odu.js';
+import { completarResumo, ENTRADAS_DO_ODU_DA_VIDA, escreverTrabalhos, FIEL_AO_ODU, mesaDoOduDaVida, oduDaVida, pedeOduDaVida, pedeTrabalho, REGRA_DO_OPELE, REGRA_DOS_TRABALHOS } from '../serverlib/odu.js';
 import { firestore } from '../serverlib/_firebaseAdmin.js';
 import { falangeContext, mentionedFalange } from '../serverlib/services/falangeService.js';
 import { findFalange } from '../src/data/falange.js';
@@ -274,6 +274,7 @@ try {
   const rawOracleResult: any = draw?.raw;
   /** O odù de Ifá desta conversa: o que saiu ou o que ela citou. */
   const odu: string | undefined = (draw?.raw.ifa || askedOdu?.raw.ifa)?.name;
+  const querTrabalhos = Boolean(odu) && pedeTrabalho(message);
   const drawRule = speaker
     ? `Quem dá este conselho é ${speaker.name}. Nenhum jogo foi feito: não diga que saiu carta, odù ou búzio. Fale de si só com o que está na ficha do livro, abaixo. Não invente história, reino, falange, ponto nem oferenda; o que a ficha não trouxer, não afirme. O conselho é para a vida da pessoa, no jeito desta entidade.`
     : meuOdu
@@ -283,7 +284,7 @@ try {
     : askedEbos.length
     ? `Nenhum jogo foi feito: não diga que saiu carta, odù ou búzio. ${regraDoEbo(askedEbos)}`
     : askedOdu
-      ? `A pessoa perguntou sobre o odù ${askedOdu.name}. Nenhum jogo foi feito: não diga que este odù saiu para ela. Responda sobre ele como o livro ensina.${askedOdu.contagem ? ` ${askedOdu.contagem}` : ''}`
+      ? `A pessoa perguntou sobre o odù ${askedOdu.name}. Nenhum jogo foi feito: não diga que este odù saiu para ela. Responda sobre ele como o livro ensina.${askedOdu.contagem ? ` ${askedOdu.contagem}` : ''}${odu ? `\n${FIEL_AO_ODU}` : ''}`
       : 'Este é um aprofundamento da consulta anterior. Traga clareza, coerência e uma reflexão prática.';
 
   // 6. Assemble deep permanent spiritual profile & AI context
@@ -316,9 +317,9 @@ try {
 ${personalidadeZePelintraSuprema(activeName)}
 
 REGRAS DESTA CONSULTA:
-${drawRule}
+${drawRule}${querTrabalhos ? `\n${REGRA_DOS_TRABALHOS}` : ''}
 Saudação apropriada ao horário: "${temporal.greeting}".
-Desenvolva a resposta com naturalidade e profundidade (${odu ? 'entre 2.500 e 6.000 caracteres, com o ebó inteiro quando ela pediu' : 'entre 700 e 2.800 caracteres'}), em português brasileiro natural, sem cortar no meio.
+Desenvolva a resposta com naturalidade e profundidade (${odu ? 'entre 2.000 e 5.000 caracteres' : 'entre 700 e 2.800 caracteres'}), em português brasileiro natural, sem cortar no meio.
 ${repetition.isRepeatedQuestion ? `Nota de repetição: ${repetition.adviceGuidance}` : ''}
 
 ${speaker ? '' : `${siteGuideText({ credits: debitResult.newBalance, books: await houseBooks() })}\n\n`}${spiritualContext.systemContext}${buildRecentConversation(history)}${entityContext}${bookContext}
@@ -332,7 +333,7 @@ ${speaker ? '' : `${siteGuideText({ credits: debitResult.newBalance, books: awai
       temporal,
       intent,
       rawOracleResult,
-      temperature: 0.8,
+      temperature: odu ? 0.4 : 0.8,
       maxTokens: odu ? 4500 : 1800,
       globalTimeoutMs: writingTime(bookStart),
       correlationId,
@@ -344,7 +345,8 @@ ${speaker ? '' : `${siteGuideText({ credits: debitResult.newBalance, books: awai
     }
 
     if (askedOdu?.raw.buzios && querTodosOsEbos(message)) geminiResult.text = completarEbos(geminiResult.text, bookContext, askedOdu.raw.buzios.openCount);
-    if (odu && /\b(ebos?|trabalhos?|oferendas?|despachos?|banhos?)\b/.test(simples(message))) geminiResult.text = completarTrabalhos(geminiResult.text, bookContext, odu);
+    if (odu) geminiResult.text = completarResumo(geminiResult.text, bookContext, odu);
+    if (odu && querTrabalhos) geminiResult.text = escreverTrabalhos(geminiResult.text, bookContext, odu, message);
 
     // Persist reading record for both initial oracle question AND paid follow-up
     const chatReadingId = `read_chat_${crypto.randomUUID()}`;

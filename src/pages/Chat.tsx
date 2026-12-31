@@ -177,7 +177,7 @@ export const Chat: React.FC = () => {
       // Só as mensagens anteriores: a atual já vai em `message`.
       const chatHistory = messages.filter((m) => !m.local).slice(-20).map((m) => ({
         role: m.role,
-        text: m.text.slice(0, 4000),
+        text: m.text.slice(0, 12000),
       }));
 
       const res = await apiFetch('/api/chat', {

@@ -229,8 +229,8 @@ const lineStart = (line: string) => bare(line.replace(/^[\s•*–-]*/, '').repl
 
 const CHAPTER_PARTS = [/resumo/i, /diz na consulta|na consulta/i, /^abertura$|natureza/i, /itan|hist[oó]ria/i, /trabalhos?\b|^(\d+\.\s)?eb[oó]/i, /preceito/i];
 
-/** Nas histórias, a quebra de parágrafo do livro vai marcada com ¶: é ela que separa um itan do outro. */
-const ITANS = /\bitans?\b|aconteceu/i;
+/** Preceito, trabalho e resumo já vêm com marca ou número. No resto do capítulo a quebra de parágrafo do livro vai marcada com ¶: é ela que separa um itan do outro. */
+const JA_SEPARADO = /preceito|trabalho|\beb[oó]s?\b|resumo/i;
 
 /** Acha o capítulo com o nome exato e devolve as partes que servem para uma consulta. */
 async function chapterPassages(hits: RagSearchHit[], q: BookQuestion): Promise<Passage[]> {
@@ -268,7 +268,7 @@ async function chapterPassages(hits: RagSearchHit[], q: BookQuestion): Promise<P
     .map((c) => ({
       chunkId: c.chunkId,
       citationLabel: `[${c.bookTitle} | ${c.chapter} › ${c.section} | ${c.pageStart ? `p. ${c.pageStart}` : 'p. não informada'}]`,
-      text: (q.inteiro && ITANS.test(titleOf(c)) ? oneLine(c.text.replace(/\n\s*\n/g, ' ¶ ')).slice(0, PASSAGE_CHARS + 100) : oneLine(c.text).slice(0, PASSAGE_CHARS)),
+      text: (q.inteiro && !JA_SEPARADO.test(titleOf(c)) ? oneLine(c.text.replace(/\n\s*\n/g, ' ¶ ')).slice(0, PASSAGE_CHARS + 300) : oneLine(c.text).slice(0, PASSAGE_CHARS)),
     }))
     .filter((p) => p.text.length >= (q.inteiro ? 8 : 25))
     .slice(0, q.take);

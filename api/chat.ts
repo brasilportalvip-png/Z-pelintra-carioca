@@ -270,7 +270,7 @@ try {
     : draw
     ? `O sistema realizou um sorteio ou cálculo digital REAL para esta pergunta (${draw.type}). Interprete EXATAMENTE o que saiu, abaixo. Não invente cartas, odùs ou resultados diferentes.\n${METHOD_NOTES[draw.type] || ''}`
     : askedOdu
-      ? `A pessoa perguntou sobre o odù ${askedOdu.name}. Nenhum jogo foi feito: não diga que este odù saiu para ela. Responda sobre ele como o livro ensina.`
+      ? `A pessoa perguntou sobre o odù ${askedOdu.name}. Nenhum jogo foi feito: não diga que este odù saiu para ela. Responda sobre ele como o livro ensina.${askedOdu.contagem ? ` ${askedOdu.contagem}` : ''}`
       : 'Este é um aprofundamento da consulta anterior. Traga clareza, coerência e uma reflexão prática.';
 
   // 6. Assemble deep permanent spiritual profile & AI context

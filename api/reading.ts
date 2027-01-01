@@ -22,6 +22,8 @@ import { drawHebrewLetters } from '../src/oraculos/hebrewLettersEngine.js';
 import { drawAngel, guardianAngel } from '../src/oraculos/angelsEngine.js';
 import { METHOD_NOTES } from '../src/oraculos/methodNotes.js';
 import { moldeDoOdu, montarOdu, REGRA_DO_OPELE } from '../serverlib/odu.js';
+import { limparFala, moldeDaFala, montarFala, type PedidoDaFala } from '../serverlib/fala.js';
+import { pecasDaMesa } from '../serverlib/pecas.js';
 import { drawDaimon } from '../src/oraculos/daimonsEngine.js';
 import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPersona.js';
 import {
@@ -326,6 +328,8 @@ try {
 
   // O que é do odù e do livro sai do site, palavra por palavra.
   const odu: string | undefined = type === 'ifa_256' ? rawResult.ifa?.name : undefined;
+  // Nos outros jogos também: o que o livro diz do que saiu, e a receita, quem escreve é o site.
+  const daFala: PedidoDaFala = { modo: 'jogo', pergunta: userQuestion, pecas: pecasDaMesa(rawResult) };
   // 5. Gemini Interpretation of the REAL Oracle Result
   const systemInstruction = `
 ${personalidadeZePelintraSuprema('Zé Pelintra Carioca')}
@@ -335,7 +339,7 @@ Você recebeu os resultados VERDADEIROS calculados pelo servidor. Não invente c
 Explique cada posição/resultado e sintetize uma reflexão clara e prática. Produza uma interpretação completa e bem estruturada (${odu ? 'no tamanho dito no fim destas instruções' : 'entre 1.200 e 3.200 caracteres'}), sem cortar no meio e sem promessas absolutas. Se o livro trouxer aviso de morte, doença ou perda para o que saiu, dê o aviso e o caminho que ele ensina.
 ${METHOD_NOTES[type] || ''}${type === 'ifa_256' ? `\n${REGRA_DO_OPELE}` : ''}
 
-${spiritualSystemContext}${bookContext}${odu ? moldeDoOdu(bookContext, odu, { livre: true, leitura: true, pergunta: userQuestion }) : ''}
+${spiritualSystemContext}${bookContext}${odu ? moldeDoOdu(bookContext, odu, { livre: true, leitura: true, pergunta: userQuestion }) : moldeDaFala(bookContext, daFala)}
 `.trim();
 
   let interpretationHtml = '';
@@ -350,14 +354,14 @@ ${spiritualSystemContext}${bookContext}${odu ? moldeDoOdu(bookContext, odu, { li
       temporal,
       intent,
       rawOracleResult: rawResult,
-      temperature: odu ? 0.2 : 0.8,
+      temperature: odu ? 0.2 : 0.6,
       maxTokens: odu ? 4200 : 2200,
       globalTimeoutMs: writingTime(bookStart),
       correlationId,
     });
 
     if (geminiRes.text) {
-      interpretationHtml = odu ? montarOdu(geminiRes.text, bookContext, odu, { livre: true, leitura: true, pergunta: userQuestion }) : geminiRes.text;
+      interpretationHtml = odu ? montarOdu(limparFala(geminiRes.text, bookContext, `${userQuestion} ${odu}`), bookContext, odu, { livre: true, leitura: true, pergunta: userQuestion }) : montarFala(geminiRes.text, bookContext, daFala);
       modelUsed = geminiRes.modelUsed;
       fallbackLevel = geminiRes.fallbackLevel;
     }

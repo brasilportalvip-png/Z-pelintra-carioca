@@ -31,7 +31,8 @@ import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPerson
 import { requireBookContext, oracleBookQuestions, writingTime } from '../serverlib/services/bookContextService.js';
 import { CUIDADOS_DO_EBO, eboPeloNumero, ebosDoOdu, ebosPedidos, PEDE_ENSINO, PEDE_RECEITA, perguntasLivres, regraDoEbo, simples } from '../serverlib/services/bookSubjects.js';
 import { querTodosOsEbos } from '../serverlib/ebos.js';
-import { ebosInteiros, limparFala, moldeDaFala, montarFala, type PedidoDaFala } from '../serverlib/fala.js';
+import { completarPedido, ebosInteiros, limparFala, moldeDaFala, montarFala, type PedidoDaFala } from '../serverlib/fala.js';
+import { doTipoPedido } from '../serverlib/pedido.js';
 import { pecasDaMesa } from '../serverlib/pecas.js';
 import { continuaOdu, dispensaEscolha, ENTRADAS_DO_ODU_DA_VIDA, FIEL_AO_ODU, mesaDoOduDaVida, moldeDoOdu, montarOdu, oduDaVida, pedeOduDaVida, pedeTrabalho, REGRA_DO_OPELE, type PedidoDoOdu } from '../serverlib/odu.js';
 import { firestore } from '../serverlib/_firebaseAdmin.js';
@@ -309,9 +310,9 @@ try {
     askedEbos.length
       ? [...askedEbos.map(eboPeloNumero), CUIDADOS_DO_EBO]
       : draw?.raw.ifa || draw?.raw.buzios || askedOdu
-      ? [...(askedOdu?.raw.buzios && /\b(ebos?|trabalhos?|oferendas?|despachos?)\b/.test(simples(message)) ? [ebosDoOdu(askedOdu.raw.buzios.openCount), CUIDADOS_DO_EBO] : []), ...oracleBookQuestions(askedOdu ? askedOdu.raw : rawOracleResult, meuOdu ? '' : message), ...(meuOdu ? ENTRADAS_DO_ODU_DA_VIDA : [])]
+      ? [...(askedOdu?.raw.buzios && /\b(ebos?|trabalhos?|oferendas?|despachos?)\b/.test(simples(message)) ? [ebosDoOdu(askedOdu.raw.buzios.openCount), CUIDADOS_DO_EBO] : []), ...oracleBookQuestions(askedOdu ? askedOdu.raw : rawOracleResult, meuOdu ? '' : message), ...(askedOdu?.raw.ifa ? [] : doTipoPedido(message)), ...(meuOdu ? ENTRADAS_DO_ODU_DA_VIDA : [])]
       : [
-          ...(speaker ? [{ query: `${speaker.name} Exu Pombagira ponto oferenda`, take: 5 }] : perguntasLivres(message)),
+          ...(speaker ? [{ query: `${speaker.name} Exu Pombagira ponto oferenda`, take: 5 }] : [...doTipoPedido(message), ...perguntasLivres(message)]),
           ...oracleBookQuestions(rawOracleResult || previousResult || {}, ''),
         ],
     correlationId
@@ -363,8 +364,10 @@ ${speaker ? '' : `${siteGuideText({ credits: debitResult.newBalance, books: awai
     }
 
     if (listaDoOdu) geminiResult.text = ebosInteiros(bookContext, listaDoOdu);
-    if (odu) geminiResult.text = montarOdu(doOdu.livre && !listaDoOdu ? limparFala(geminiResult.text, bookContext, contexto) : geminiResult.text, bookContext, odu, doOdu);
-    else if (daFala) geminiResult.text = montarFala(geminiResult.text, bookContext, daFala);
+    if (odu) {
+      geminiResult.text = montarOdu(doOdu.livre && !listaDoOdu ? limparFala(geminiResult.text, bookContext, contexto) : geminiResult.text, bookContext, odu, doOdu);
+      if (draw) geminiResult.text = completarPedido(geminiResult.text, bookContext, odu, message);
+    } else if (daFala) geminiResult.text = montarFala(geminiResult.text, bookContext, daFala);
     else if (speaker) geminiResult.text = limparFala(geminiResult.text, `${entityContext} ${bookContext}`, message);
     if (!geminiResult.text.trim()) throw new Error('AI_GENERATION_FAILED');
 

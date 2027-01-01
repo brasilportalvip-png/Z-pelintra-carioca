@@ -154,7 +154,7 @@ describe('Painel administrativo', () => {
   beforeEach(async () => { await db('users', 'admin_chefe').set(person('admin_chefe', { role: 'admin' })); });
 
   it('mostra todos os usuários, do mais novo para o mais antigo', async () => {
-    for (let i = 0; i < 60; i++) await db('users', `u${i}`).set(person(`u${i}`, { createdAt: `2027-01-01T00:00:${String(i).padStart(2, '0')}Z` }));
+    for (let i = 0; i < 60; i++) await db('users', `u${i}`).set(person(`u${i}`, { createdAt: `2099-01-01T00:00:${String(i).padStart(2, '0')}Z` }));
     const { json } = await call(admin, { method: 'GET', headers: chefe, query: { action: 'list_users' } });
     expect(json.users.length).toBeGreaterThan(60);
     expect(json.users[0].uid).toBe('u59');

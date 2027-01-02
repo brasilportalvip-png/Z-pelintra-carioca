@@ -22,7 +22,8 @@ import { drawHebrewLetters } from '../src/oraculos/hebrewLettersEngine.js';
 import { drawAngel, guardianAngel } from '../src/oraculos/angelsEngine.js';
 import { METHOD_NOTES } from '../src/oraculos/methodNotes.js';
 import { moldeDoOdu, montarOdu, REGRA_DO_OPELE } from '../serverlib/odu.js';
-import { limparFala, moldeDaFala, montarFala, type PedidoDaFala } from '../serverlib/fala.js';
+import { completarPedido, limparFala, moldeDaFala, montarFala, type PedidoDaFala } from '../serverlib/fala.js';
+import { doTipoPedido } from '../serverlib/pedido.js';
 import { pecasDaMesa } from '../serverlib/pecas.js';
 import { drawDaimon } from '../src/oraculos/daimonsEngine.js';
 import { personalidadeZePelintraSuprema } from '../src/oraculos/zePelintraPersona.js';
@@ -324,7 +325,7 @@ try {
 
   // Livros do Cérebro: o que saiu no jogo e a pergunta da pessoa.
   const bookStart = Date.now();
-  const bookContext = await requireBookContext(oracleBookQuestions(rawResult, question?.trim() || ''), correlationId);
+  const bookContext = await requireBookContext([...oracleBookQuestions(rawResult, question?.trim() || ''), ...doTipoPedido(question?.trim() || '')], correlationId);
 
   // O que é do odù e do livro sai do site, palavra por palavra.
   const odu: string | undefined = type === 'ifa_256' ? rawResult.ifa?.name : undefined;
@@ -361,7 +362,7 @@ ${spiritualSystemContext}${bookContext}${odu ? moldeDoOdu(bookContext, odu, { li
     });
 
     if (geminiRes.text) {
-      interpretationHtml = odu ? montarOdu(limparFala(geminiRes.text, bookContext, `${userQuestion} ${odu}`), bookContext, odu, { livre: true, leitura: true, pergunta: userQuestion }) : montarFala(geminiRes.text, bookContext, daFala);
+      interpretationHtml = odu ? completarPedido(montarOdu(limparFala(geminiRes.text, bookContext, `${userQuestion} ${odu}`), bookContext, odu, { livre: true, leitura: true, pergunta: userQuestion }), bookContext, odu, question?.trim() || '') : montarFala(geminiRes.text, bookContext, daFala);
       modelUsed = geminiRes.modelUsed;
       fallbackLevel = geminiRes.fallbackLevel;
     }
